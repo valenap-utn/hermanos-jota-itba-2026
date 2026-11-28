@@ -1,3 +1,4 @@
+import {useEffect} from "react";
 import {Route, Routes, useLocation} from "react-router-dom";
 import "./App.css";
 
@@ -12,11 +13,28 @@ import ScrollToTop from "./components/ScrollToTop/ScrollToTop";
 import CrearProducto from "./vistas/CrearProducto/CrearProducto";
 import EditarProducto from "./vistas/EditarProducto/EditarProducto";
 import ErrorBoundary from "./components/ErrorBoundary/ErrorBoundary";
+import ProtectedRoute from "./components/ProtectedRoute/ProtectedRoute";
 import Login from "./vistas/Login/Login";
 import Registro from "./vistas/Registro/Registro";
+import {useAuth} from "./context/AuthContext";
+import {useToast} from "./context/ToastContext";
+import {ROLES} from "./constants/roles";
 
 function App() {
     const location = useLocation();
+    const {sesionExpirada, limpiarSesionExpirada} = useAuth();
+    const {mostrarToast} = useToast();
+
+    useEffect(() => {
+        if (!sesionExpirada) return;
+
+        mostrarToast(
+            "Tu sesión expiró. Iniciá sesión nuevamente.",
+            "error"
+        );
+
+        limpiarSesionExpirada();
+    }, [sesionExpirada, mostrarToast, limpiarSesionExpirada]);
 
     return (
         <>
@@ -61,15 +79,17 @@ function App() {
                             element={<Registro/>}
                         />
 
-                        <Route
-                            path="/admin/crear-producto"
-                            element={<CrearProducto/>}
-                        />
+                        <Route element={<ProtectedRoute roles={[ROLES.ADMIN]}/>}>
+                            <Route
+                                path="/admin/crear-producto"
+                                element={<CrearProducto/>}
+                            />
 
-                        <Route
-                            path="/admin/editar-producto/:id"
-                            element={<EditarProducto/>}
-                        />
+                            <Route
+                                path="/admin/editar-producto/:id"
+                                element={<EditarProducto/>}
+                            />
+                        </Route>
 
                     </Routes>
                 </main>
