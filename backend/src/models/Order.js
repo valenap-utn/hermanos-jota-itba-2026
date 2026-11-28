@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const redondearMoneda = require('../utils/redondearMoneda');
 
 const orderItemSchema = new mongoose.Schema(
   {
@@ -15,17 +16,23 @@ const orderItemSchema = new mongoose.Schema(
     precio: {
       type: Number,
       required: [true, 'El precio unitario es obligatorio'],
-      min: [0, 'El precio no puede ser negativo']
+      min: [0, 'El precio no puede ser negativo'],
+      set: redondearMoneda
     },
     cantidad: {
       type: Number,
       required: [true, 'La cantidad es obligatoria'],
-      min: [1, 'La cantidad mínima es 1']
+      min: [1, 'La cantidad mínima es 1'],
+      validate: {
+        validator: Number.isInteger,
+        message: 'La cantidad debe ser un número entero'
+      }
     },
     subtotal: {
       type: Number,
       required: [true, 'El subtotal del ítem es obligatorio'],
-      min: [0, 'El subtotal no puede ser negativo']
+      min: [0, 'El subtotal no puede ser negativo'],
+      set: redondearMoneda
     }
   },
   { _id: false }
@@ -50,7 +57,8 @@ const orderSchema = new mongoose.Schema(
     total: {
       type: Number,
       required: [true, 'El total es obligatorio'],
-      min: [0, 'El total no puede ser negativo']
+      min: [0, 'El total no puede ser negativo'],
+      set: redondearMoneda
     },
     estado: {
       type: String,
@@ -63,5 +71,7 @@ const orderSchema = new mongoose.Schema(
     versionKey: false
   }
 );
+
+orderSchema.index({ usuario: 1, createdAt: -1 });
 
 module.exports = mongoose.model('Order', orderSchema);
