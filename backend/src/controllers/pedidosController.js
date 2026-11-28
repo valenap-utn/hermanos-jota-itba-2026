@@ -2,6 +2,7 @@ const createError = require('http-errors');
 const mongoose = require('mongoose');
 const Order = require('../models/Order');
 const Product = require('../models/Product');
+const { ROL } = require('../models/User');
 const asyncHandler = require('../utils/asyncHandler');
 const successResponse = require('../utils/successResponse');
 
@@ -9,7 +10,7 @@ const OBJECT_ID_REGEX = /^[0-9a-fA-F]{24}$/;
 
 // Registra un nuevo pedido autenticado, validando stock y calculando precios en el servidor
 const crearPedido = asyncHandler(async (req, res) => {
-  const usuarioId = req.user?.id || req.user?._id;
+  const usuarioId = req.usuario?._id || req.usuario?.id;
   if (!usuarioId) {
     throw createError.Unauthorized('Usuario no autenticado.');
   }
@@ -135,7 +136,7 @@ const crearPedido = asyncHandler(async (req, res) => {
 
 // Devuelve los pedidos del usuario autenticado
 const listarPedidosUsuario = asyncHandler(async (req, res) => {
-  const usuarioId = req.user?.id || req.user?._id;
+  const usuarioId = req.usuario?._id || req.usuario?.id;
   if (!usuarioId) {
     throw createError.Unauthorized('Usuario no autenticado.');
   }
@@ -147,7 +148,7 @@ const listarPedidosUsuario = asyncHandler(async (req, res) => {
 // Devuelve el detalle de un pedido específico del usuario
 const obtenerPedidoPorId = asyncHandler(async (req, res) => {
   const { id } = req.params;
-  const usuarioId = req.user?.id || req.user?._id;
+  const usuarioId = req.usuario?._id || req.usuario?.id;
 
   if (!OBJECT_ID_REGEX.test(id)) {
     throw createError.BadRequest(`El id '${id}' no es válido`);
@@ -158,7 +159,7 @@ const obtenerPedidoPorId = asyncHandler(async (req, res) => {
     throw createError.NotFound(`No se encontró ningún pedido con id '${id}'.`);
   }
 
-  if (pedido.usuario.toString() !== String(usuarioId) && req.user?.rol !== 'admin') {
+  if (pedido.usuario.toString() !== String(usuarioId) && req.usuario?.rol !== ROL.ADMIN) {
     throw createError.Forbidden('No tenés permisos para visualizar este pedido.');
   }
 
