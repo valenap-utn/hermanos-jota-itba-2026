@@ -1,8 +1,13 @@
 import {createContext, useCallback, useContext, useEffect, useMemo, useRef, useState} from "react";
 
 import {eliminarToken, guardarToken, obtenerToken} from "../utils/authStorage";
+import {ROLES} from "../constants/roles";
 
 import {obtenerUsuarioAutenticado} from "../services/authService";
+import {
+    registrarManejadorSesionExpirada,
+    registrarProveedorToken
+} from "../services/apiClient";
 
 export const CODIGOS_ERROR_SESION = Object.freeze({
     RECUPERACION: "RECUPERACION",
@@ -16,8 +21,15 @@ export function AuthProvider({children}) {
     const [sesion, setSesion] = useState(null);
     const [cargandoSesion, setCargandoSesion] = useState(true);
     const [errorSesion, setErrorSesion] = useState(null);
+    const [sesionExpirada, setSesionExpirada] = useState(false);
 
     const versionSesion = useRef(0);
+    const sesionRef = useRef(null);
+
+    const actualizarSesion = useCallback((nuevaSesion) => {
+        sesionRef.current = nuevaSesion;
+        setSesion(nuevaSesion);
+    }, []);
 
     const invalidarRestauracion = useCallback(() => {
         versionSesion.current++;
@@ -29,60 +41,64 @@ export function AuthProvider({children}) {
     const isAuthenticated =
         usuario !== null && token !== null;
 
+    const esAdmin =
+        isAuthenticated && usuario?.rol === ROLES.ADMIN;
+
+    const limpiarSesionExpirada = useCallback(() => {
+        setSesionExpirada(false);
+    }, []);
+
     const restaurarSesion = useCallback(async () => {
-                const version = ++versionSesion.current;
+        const version = ++versionSesion.current;
 
-                setCargandoSesion(true);
-                setErrorSesion(null);
+        setCargandoSesion(true);
+        setErrorSesion(null);
+        setSesionExpirada(false);
 
-                const tokenGuardado = obtenerToken();
+        const tokenGuardado = obtenerToken();
 
-                if (!tokenGuardado) {
-                    setSesion(null);
-                    setCargandoSesion(false);
-                    return;
-                }
+        if (!tokenGuardado) {
+            actualizarSesion(null);
+            setCargandoSesion(false);
+            return;
+        }
 
-                try {
-                    const usuarioAutenticado =
-                        await obtenerUsuarioAutenticado(tokenGuardado);
+        try {
+            const usuarioAutenticado =
+                await obtenerUsuarioAutenticado(tokenGuardado);
 
-                    if (version !== versionSesion.current) return;
+            if (version !== versionSesion.current) return;
 
-                    setSesion({
-                        usuario: usuarioAutenticado,
-                        token: tokenGuardado
+            actualizarSesion({
+                usuario: usuarioAutenticado,
+                token: tokenGuardado
+            });
+        } catch (error) {
+            if (version !== versionSesion.current) return;
+
+            actualizarSesion(null);
+
+            if (error.status === 401) {
+                const eliminado = eliminarToken();
+
+                if (!eliminado) {
+                    setErrorSesion({
+                        codigo: CODIGOS_ERROR_SESION.ELIMINACION,
+                        mensaje: "No se pudo eliminar el token almacenado."
                     });
-                } catch (error) {
-                    if (version !== versionSesion.current) return;
-
-                    setSesion(null);
-
-                    if (error.status === 401) {
-                        const eliminado = eliminarToken();
-
-                        if (!eliminado) {
-                            setErrorSesion({
-                                codigo: CODIGOS_ERROR_SESION.ELIMINACION,
-                                mensaje: "No se pudo eliminar el token almacenado."
-                            });
-                        }
-                    } else {
-                        setErrorSesion({
-                            codigo: CODIGOS_ERROR_SESION.RECUPERACION,
-                            mensaje: "Comprobá tu conexión e intentá nuevamente."
-                        });
-                    }
-                } finally {
-                    if (version === versionSesion.current) {
-                        setCargandoSesion(false);
-                    }
                 }
+            } else {
+                setErrorSesion({
+                    codigo: CODIGOS_ERROR_SESION.RECUPERACION,
+                    mensaje: "Comprobá tu conexión e intentá nuevamente."
+                });
             }
-            ,
-            []
-        )
-    ;
+        } finally {
+            if (version === versionSesion.current) {
+                setCargandoSesion(false);
+            }
+        }
+    }, [actualizarSesion]);
 
     useEffect(() => {
         restaurarSesion();
@@ -95,9 +111,10 @@ export function AuthProvider({children}) {
 
         setCargandoSesion(false);
         setErrorSesion(null);
+        setSesionExpirada(false);
 
         if (!usuarioAutenticado || !tokenJWT) {
-            setSesion(null);
+            actualizarSesion(null);
 
             if (!eliminarToken()) {
                 setErrorSesion({
@@ -111,7 +128,7 @@ export function AuthProvider({children}) {
 
         const guardado = guardarToken(tokenJWT);
 
-        setSesion({
+        actualizarSesion({
             usuario: usuarioAutenticado,
             token: tokenJWT
         });
@@ -123,15 +140,16 @@ export function AuthProvider({children}) {
                     "guardar en el navegador."
             });
         }
-    }, []);
+    }, [actualizarSesion]);
 
     const cerrarSesion = useCallback(() => {
         versionSesion.current++;
 
         const eliminado = eliminarToken();
 
-        setSesion(null);
+        actualizarSesion(null);
         setCargandoSesion(false);
+        setSesionExpirada(false);
 
         setErrorSesion(
             eliminado
@@ -144,26 +162,76 @@ export function AuthProvider({children}) {
         );
 
         return eliminado;
-    }, []);
+    }, [actualizarSesion]);
+
+    const manejarSesionExpirada = useCallback(({token: tokenRechazado} = {}) => {
+        const tokenActual = sesionRef.current?.token ?? null;
+        const tokenAlmacenado = obtenerToken();
+
+        if (!tokenActual) {
+            if (tokenRechazado && tokenAlmacenado === tokenRechazado) {
+                eliminarToken();
+            }
+            return;
+        }
+
+        if (tokenRechazado && tokenActual !== tokenRechazado) {
+            return;
+        }
+
+        versionSesion.current++;
+        actualizarSesion(null);
+        setCargandoSesion(false);
+
+        const eliminado = eliminarToken();
+
+        setErrorSesion(
+            eliminado
+                ? null
+                : {
+                    codigo: CODIGOS_ERROR_SESION.ELIMINACION,
+                    mensaje: "No se pudo eliminar la sesión " +
+                        "almacenada en el navegador."
+                }
+        );
+
+        setSesionExpirada(true);
+    }, [actualizarSesion]);
+
+    useEffect(() => {
+        registrarProveedorToken(() => sesionRef.current?.token ?? null);
+        registrarManejadorSesionExpirada(manejarSesionExpirada);
+
+        return () => {
+            registrarProveedorToken(null);
+            registrarManejadorSesionExpirada(null);
+        };
+    }, [manejarSesionExpirada]);
 
     const value = useMemo(() => ({
         usuario,
         token,
         isAuthenticated,
+        esAdmin,
         cargandoSesion,
         errorSesion,
+        sesionExpirada,
         iniciarSesion,
         cerrarSesion,
-        restaurarSesion
+        restaurarSesion,
+        limpiarSesionExpirada
     }), [
         usuario,
         token,
         isAuthenticated,
+        esAdmin,
         cargandoSesion,
         errorSesion,
+        sesionExpirada,
         iniciarSesion,
         cerrarSesion,
-        restaurarSesion
+        restaurarSesion,
+        limpiarSesionExpirada
     ]);
 
     return (
