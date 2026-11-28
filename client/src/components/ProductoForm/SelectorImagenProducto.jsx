@@ -14,6 +14,8 @@ function SelectorImagenProducto({
                                 }) {
     const esCreacion = modo === "crear";
     const inputId = esCreacion ? "imagen" : "archivo";
+    const ayudaId = `${inputId}-ayuda`;
+    const errorId = `error-${inputId}`;
 
     const [arrastrando, setArrastrando] = useState(false);
     const [vistaPrevia, setVistaPrevia] = useState(null);
@@ -75,12 +77,15 @@ function SelectorImagenProducto({
         }
     };
 
-    const previewMostrada =
-        vistaPrevia || imagenActual.trim();
+    const previewMostrada = vistaPrevia || imagenActual.trim();
 
     useEffect(() => {
         setErrorPreview(false);
     }, [previewMostrada]);
+
+    const describedBy = [ayudaId, error ? errorId : null]
+        .filter(Boolean)
+        .join(" ");
 
     return (
         <div className="producto-form__imagen-selector">
@@ -92,10 +97,12 @@ function SelectorImagenProducto({
                     <>
                         Imagen del producto
                         <span className="producto-form__asterisco" aria-hidden="true">*</span>
-                        <span className="producto-form__requerido-texto">(obligatorio)</span>
                     </>
                 ) : (
-                    "Reemplazar imagen con archivo nuevo (opcional)"
+                    <>
+                        Reemplazar imagen con archivo nuevo
+                        <span className="producto-form__opcional-texto">(opcional)</span>
+                    </>
                 )}
             </label>
 
@@ -104,7 +111,10 @@ function SelectorImagenProducto({
                     arrastrando ? "producto-form__dropzone--activo" : ""
                 } ${
                     error ? "producto-form__dropzone--error" : ""
+                } ${
+                    deshabilitado ? "producto-form__dropzone--deshabilitada" : ""
                 }`}
+                aria-disabled={deshabilitado}
                 onDragEnter={(e) => {
                     e.preventDefault();
                     e.stopPropagation();
@@ -134,19 +144,13 @@ function SelectorImagenProducto({
             >
                 <input
                     ref={inputRef}
-                    id={inputId}
                     name={inputId}
                     type="file"
                     accept="image/jpeg,image/png,image/webp"
                     className="producto-form__file-input"
+                    tabIndex={-1}
+                    aria-hidden="true"
                     disabled={deshabilitado}
-                    aria-required={esCreacion}
-                    aria-invalid={Boolean(error)}
-                    aria-describedby={
-                        error
-                            ? `${inputId}-ayuda error-${inputId}`
-                            : `${inputId}-ayuda`
-                    }
                     onChange={(e) => {
                         const file = e.target.files?.[0];
 
@@ -176,10 +180,12 @@ function SelectorImagenProducto({
                     </p>
 
                     <button
+                        id={inputId}
                         type="button"
                         className="producto-form__seleccionar"
                         onClick={() => inputRef.current?.click()}
                         disabled={deshabilitado}
+                        aria-describedby={describedBy}
                     >
                         <ImagePlus size={18} aria-hidden="true"/>
 
@@ -189,7 +195,7 @@ function SelectorImagenProducto({
                     </button>
 
                     <p
-                        id={`${inputId}-ayuda`}
+                        id={ayudaId}
                         className="producto-form__dropzone-ayuda"
                     >
                         JPG, PNG o WebP · Máximo 5 MB
@@ -199,7 +205,7 @@ function SelectorImagenProducto({
 
             {error && (
                 <p
-                    id={`error-${inputId}`}
+                    id={errorId}
                     className="producto-form__error"
                     role="alert"
                 >
@@ -227,8 +233,12 @@ function SelectorImagenProducto({
 
                         <p className="producto-form__preview-subtitulo mb-0 texto-secundario-leyenda">
                             {archivo
-                                ? `${(archivo.size / (1024 * 1024)).toFixed(2)} MB (se subirá al guardar)`
-                                : imagenActual}
+                                ? `${(archivo.size / (1024 * 1024)).toFixed(2)} MB · ${
+                                    esCreacion
+                                        ? "se subirá al crear"
+                                        : "reemplazará la imagen actual al guardar"
+                                }`
+                                : `Se conserva al guardar · ${imagenActual}`}
                         </p>
                     </div>
 

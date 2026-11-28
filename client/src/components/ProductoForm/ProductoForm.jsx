@@ -17,11 +17,13 @@ import "./ProductoForm.styles.css";
 
 function MarcaObligatoria() {
     return (
-        <>
-            <span className="producto-form__asterisco" aria-hidden="true">*</span>
-            <span className="producto-form__requerido-texto">(obligatorio)</span>
-        </>
+        <span className="producto-form__asterisco" aria-hidden="true">*</span>
     );
+}
+
+function unirIds(...ids) {
+    const resultado = ids.filter(Boolean).join(" ");
+    return resultado || undefined;
 }
 
 function ProductoForm({
@@ -39,6 +41,7 @@ function ProductoForm({
     const [categorias, setCategorias] = useState([]);
     const [cargandoCategorias, setCargandoCategorias] = useState(true);
     const [errorCategorias, setErrorCategorias] = useState("");
+    const [intentoCategorias, setIntentoCategorias] = useState(0);
 
     const [categoriaCreada, setCategoriaCreada] = useState(null);
     const [imagenSubida, setImagenSubida] = useState(null);
@@ -106,7 +109,7 @@ function ProductoForm({
         return () => {
             activo = false;
         };
-    }, []);
+    }, [intentoCategorias]);
 
     const onValidationError = (formErrors) => {
         const primerCampo = Object.keys(formErrors)[0];
@@ -118,7 +121,7 @@ function ProductoForm({
                     : primerCampo
             );
 
-            elemento?.scrollIntoView({
+            elemento?.scrollIntoView?.({
                 behavior: "smooth",
                 block: "center",
             });
@@ -209,10 +212,19 @@ function ProductoForm({
         }
     };
 
+    const mensajeEstado = procesando
+        ? esCreacion
+            ? "Creando producto..."
+            : "Guardando producto..."
+        : cargandoCategorias
+            ? "Cargando categorías..."
+            : "";
+
     return (
         <form
             className="producto-form"
             noValidate
+            aria-busy={procesando}
             onSubmit={(event) => {
                 if (procesando || cargandoCategorias || errorCategorias) {
                     event.preventDefault();
@@ -222,6 +234,14 @@ function ProductoForm({
                 return handleSubmit(manejarSubmit, onValidationError)(event);
             }}
         >
+            <p className="producto-form__nota-obligatorios">
+                Los campos marcados con <MarcaObligatoria /> son obligatorios.
+            </p>
+
+            <div className="visually-hidden" role="status" aria-live="polite">
+                {mensajeEstado}
+            </div>
+
             <fieldset className="producto-form__seccion">
                 <legend className="texto-titulo-elegante fs-4 texto-marca-primario mb-3">
                     Información principal
@@ -241,7 +261,10 @@ function ProductoForm({
                             placeholder="Ej. Mesa de comedor Álamo"
                             disabled={procesando}
                             aria-invalid={Boolean(errors.nombre)}
-                            aria-describedby={
+                            aria-describedby={unirIds(
+                                errors.nombre && "error-nombre"
+                            )}
+                            aria-errormessage={
                                 errors.nombre ? "error-nombre" : undefined
                             }
                             required
@@ -271,11 +294,19 @@ function ProductoForm({
                             placeholder="Describí las características del producto..."
                             disabled={procesando}
                             aria-invalid={Boolean(errors.descripcion)}
-                            aria-describedby={
+                            aria-describedby={unirIds(
+                                "ayuda-descripcion",
+                                errors.descripcion && "error-descripcion"
+                            )}
+                            aria-errormessage={
                                 errors.descripcion ? "error-descripcion" : undefined
                             }
                             required
                         />
+
+                        <p id="ayuda-descripcion" className="producto-form__ayuda">
+                            Mínimo 10 caracteres.
+                        </p>
 
                         {errors.descripcion && (
                             <p
@@ -303,7 +334,10 @@ function ProductoForm({
                             placeholder="0.00"
                             disabled={procesando}
                             aria-invalid={Boolean(errors.precio)}
-                            aria-describedby={
+                            aria-describedby={unirIds(
+                                errors.precio && "error-precio"
+                            )}
+                            aria-errormessage={
                                 errors.precio ? "error-precio" : undefined
                             }
                             required
@@ -335,7 +369,10 @@ function ProductoForm({
                             placeholder="0"
                             disabled={procesando}
                             aria-invalid={Boolean(errors.stock)}
-                            aria-describedby={
+                            aria-describedby={unirIds(
+                                errors.stock && "error-stock"
+                            )}
+                            aria-errormessage={
                                 errors.stock ? "error-stock" : undefined
                             }
                             required
@@ -378,9 +415,20 @@ function ProductoForm({
                                         cargandoCategorias ||
                                         Boolean(errorCategorias)
                                     }
-                                    aria-invalid={Boolean(errors.categoria)}
-                                    aria-describedby={
-                                        errors.categoria ? "error-categoria" : undefined
+                                    aria-busy={cargandoCategorias}
+                                    aria-invalid={Boolean(
+                                        errors.categoria || errorCategorias
+                                    )}
+                                    aria-describedby={unirIds(
+                                        errors.categoria && "error-categoria",
+                                        errorCategorias && "error-categorias"
+                                    )}
+                                    aria-errormessage={
+                                        errors.categoria
+                                            ? "error-categoria"
+                                            : errorCategorias
+                                                ? "error-categorias"
+                                                : undefined
                                     }
                                     required
                                 >
@@ -427,9 +475,26 @@ function ProductoForm({
                         )}
 
                         {errorCategorias && (
-                            <p className="producto-form__error" role="alert">
-                                {errorCategorias}
-                            </p>
+                            <div className="producto-form__error-categorias">
+                                <p
+                                    id="error-categorias"
+                                    className="producto-form__error"
+                                    role="alert"
+                                >
+                                    {errorCategorias}
+                                </p>
+
+                                <button
+                                    type="button"
+                                    className="producto-form__reintentar"
+                                    onClick={() =>
+                                        setIntentoCategorias((n) => n + 1)
+                                    }
+                                    disabled={cargandoCategorias || procesando}
+                                >
+                                    Reintentar
+                                </button>
+                            </div>
                         )}
                     </div>
 
@@ -450,7 +515,10 @@ function ProductoForm({
                                 placeholder="Ej. Exterior"
                                 disabled={procesando}
                                 aria-invalid={Boolean(errors.nuevaCategoria)}
-                                aria-describedby={
+                                aria-describedby={unirIds(
+                                    errors.nuevaCategoria && "error-nuevaCategoria"
+                                )}
+                                aria-errormessage={
                                     errors.nuevaCategoria
                                         ? "error-nuevaCategoria"
                                         : undefined
@@ -473,6 +541,7 @@ function ProductoForm({
                     <div className="col-12 col-md-6">
                         <label htmlFor="medidas" className="producto-form__label">
                             Medidas
+                            <span className="producto-form__opcional-texto">(opcional)</span>
                         </label>
 
                         <input
@@ -480,7 +549,7 @@ function ProductoForm({
                             {...register("medidas")}
                             type="text"
                             className="form-control rounded-0 p-3 bg-light border-0 texto-principal"
-                            placeholder="Ej. 180 x 90 x 75 cm (opcional)"
+                            placeholder="Ej. 180 x 90 x 75 cm"
                             disabled={procesando}
                         />
                     </div>
@@ -488,6 +557,7 @@ function ProductoForm({
                     <div className="col-12 col-md-6">
                         <label htmlFor="materiales" className="producto-form__label">
                             Materiales
+                            <span className="producto-form__opcional-texto">(opcional)</span>
                         </label>
 
                         <input
@@ -495,18 +565,23 @@ function ProductoForm({
                             {...register("materiales")}
                             type="text"
                             className="form-control rounded-0 p-3 bg-light border-0 texto-principal"
-                            placeholder="Ej. Madera maciza de petiribí (opcional)"
+                            placeholder="Ej. Madera maciza de petiribí"
                             disabled={procesando}
                         />
                     </div>
                 </div>
             </fieldset>
 
-
             <fieldset className="producto-form__seccion">
-                <legend className="texto-titulo-elegante fs-4 texto-marca-primario mb-3">
+                <legend className="texto-titulo-elegante fs-4 texto-marca-primario mb-2">
                     Imagen del producto
                 </legend>
+
+                {!esCreacion && (
+                    <p id="ayuda-imagen-editar" className="producto-form__ayuda mb-3">
+                        Se conserva la imagen actual salvo que cambies la URL o subas un archivo nuevo.
+                    </p>
+                )}
 
                 <div className="row g-3">
                     {!esCreacion && (
@@ -516,9 +591,13 @@ function ProductoForm({
                                 className="producto-form__label"
                             >
                                 URL o ruta de imagen{" "}
-                                {archivoImagen
-                                    ? "(opcional si se sube archivo)"
-                                    : <MarcaObligatoria />}
+                                {archivoImagen ? (
+                                    <span className="producto-form__opcional-texto">
+                                        (opcional si se sube archivo)
+                                    </span>
+                                ) : (
+                                    <MarcaObligatoria />
+                                )}
                             </label>
 
                             <input
@@ -526,10 +605,14 @@ function ProductoForm({
                                 {...register("imagenUrl")}
                                 type="text"
                                 className="form-control rounded-0 p-3 bg-light border-0 texto-principal"
-                                placeholder="https://... o /img/productos/..."
+                                placeholder="https://... o /assets/img/..."
                                 disabled={procesando}
                                 aria-invalid={Boolean(errors.imagenUrl)}
-                                aria-describedby={
+                                aria-describedby={unirIds(
+                                    "ayuda-imagen-editar",
+                                    errors.imagenUrl && "error-imagenUrl"
+                                )}
+                                aria-errormessage={
                                     errors.imagenUrl
                                         ? "error-imagenUrl"
                                         : undefined
@@ -598,22 +681,22 @@ function ProductoForm({
                     />
 
                     <span className="texto-principal">
-            Mostrar como producto destacado
-          </span>
+                        Mostrar como producto destacado
+                    </span>
                 </label>
             </fieldset>
 
-
-            {errorEnvio && (
-                <div
-                    className="producto-form__error-envio mb-3"
-                    role="alert"
-                >
+            <div
+                className="producto-form__error-envio mb-3"
+                role="alert"
+                aria-live="assertive"
+            >
+                {errorEnvio && (
                     <p className="producto-form__error">
                         {errorEnvio}
                     </p>
-                </div>
-            )}
+                )}
+            </div>
 
             <div className="producto-form__acciones">
                 {onEliminar && (
