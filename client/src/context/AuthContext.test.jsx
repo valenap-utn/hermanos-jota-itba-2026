@@ -3,6 +3,7 @@ import "@testing-library/jest-dom";
 import {AuthProvider, CODIGOS_ERROR_SESION, useAuth} from "./AuthContext";
 import {AUTH_TOKEN_KEY} from "../utils/authStorage";
 import {obtenerUsuarioAutenticado} from "../services/authService";
+import {apiFetch} from "../services/apiClient";
 
 jest.mock("../services/authService", () => ({
     obtenerUsuarioAutenticado: jest.fn()
@@ -405,6 +406,81 @@ describe("AuthContext", () => {
             act(() => screen.getByRole("button", {name: "Cerrar sesión"}).click());
             expect(screen.getByText("Sin sesión")).toBeInTheDocument();
             expect(screen.queryByText("Usuario Prueba")).not.toBeInTheDocument();
+        });
+    });
+
+    describe("Rol administrativo y expiración de sesión (401)", () => {
+        const fetchOriginal = global.fetch;
+
+        afterEach(() => {
+            global.fetch = fetchOriginal;
+        });
+
+        test("expone esAdmin correctamente según el rol autenticado", () => {
+            const {result} = renderizarAuth();
+            expect(result.current.esAdmin).toBe(false);
+
+            iniciarSesion(result, usuarioPrueba, tokenPrueba);
+            expect(result.current.esAdmin).toBe(false);
+
+            iniciarSesion(result, administradorPrueba, tokenAdministrador);
+            expect(result.current.esAdmin).toBe(true);
+
+            cerrarSesion(result);
+            expect(result.current.esAdmin).toBe(false);
+        });
+
+        test("cierra la sesión y activa sesionExpirada ante un 401 en apiFetch", async () => {
+            global.fetch = jest.fn().mockResolvedValue({
+                ok: false,
+                status: 401,
+                json: jest.fn().mockResolvedValue({message: "Token expirado."})
+            });
+
+            const {result} = renderizarAuth();
+            iniciarSesion(result, administradorPrueba, tokenAdministrador);
+
+            await act(async () => {
+                await expect(
+                    apiFetch("/productos/123", {method: "DELETE"})
+                ).rejects.toMatchObject({status: 401, sesionExpirada: true});
+            });
+
+            verificarSesion(result);
+            expect(tokenAlmacenado()).toBeNull();
+            expect(result.current.sesionExpirada).toBe(true);
+
+            act(() => result.current.limpiarSesionExpirada());
+            expect(result.current.sesionExpirada).toBe(false);
+        });
+
+        test("ignora un 401 perteneciente a un token anterior tras iniciar una nueva sesión", async () => {
+            let resolverFetch;
+            global.fetch = jest.fn().mockReturnValue(
+                new Promise((resolve) => {
+                    resolverFetch = resolve;
+                })
+            );
+
+            const {result} = renderizarAuth();
+            iniciarSesion(result, usuarioPrueba, tokenPrueba);
+
+            const solicitudAnterior = apiFetch("/productos/123", {method: "DELETE"});
+
+            iniciarSesion(result, administradorPrueba, tokenAdministrador);
+
+            await act(async () => {
+                resolverFetch({
+                    ok: false,
+                    status: 401,
+                    json: jest.fn().mockResolvedValue({message: "Token expirado."})
+                });
+                await expect(solicitudAnterior).rejects.toMatchObject({status: 401});
+            });
+
+            verificarSesion(result, administradorPrueba, tokenAdministrador);
+            expect(tokenAlmacenado()).toBe(tokenAdministrador);
+            expect(result.current.sesionExpirada).toBe(false);
         });
     });
 });

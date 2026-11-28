@@ -10,8 +10,10 @@ import {AUTH_TOKEN_KEY} from "../../utils/authStorage";
 
 const mockNavigate = jest.fn();
 const mockMostrarToast = jest.fn();
+let mockLocationState = null;
 
 jest.mock("react-router-dom", () => ({
+    useLocation: () => ({pathname: "/login", state: mockLocationState}),
     useNavigate: () => mockNavigate,
     Link: ({to, children, ...props}) => (
         <a href={to} {...props}>
@@ -90,6 +92,7 @@ function completarFormulario() {
 describe("Login", () => {
     beforeEach(() => {
         localStorage.clear();
+        mockLocationState = null;
         jest.resetAllMocks();
     });
 
@@ -188,5 +191,51 @@ describe("Login", () => {
                 name: "Iniciar sesión"
             })
         ).toBeEnabled();
+    });
+
+    test("redirige a la ruta de retorno preservada en location.state.from", async () => {
+        mockLocationState = {
+            from: {
+                pathname: "/admin/editar-producto/507f1f77bcf86cd799439011",
+                search: "?tab=general",
+                hash: "#imagen"
+            }
+        };
+
+        autenticarUsuario.mockResolvedValue({
+            usuario: usuarioPrueba,
+            token: tokenPrueba
+        });
+
+        renderizarLogin();
+        completarFormulario();
+
+        expect(await screen.findByText("Autenticado")).toBeInTheDocument();
+
+        expect(mockNavigate).toHaveBeenCalledWith(
+            "/admin/editar-producto/507f1f77bcf86cd799439011?tab=general#imagen",
+            {replace: true}
+        );
+    });
+
+    test.each([
+        ["URL externa", "https://sitio-malicioso.test/admin"],
+        ["protocolo relativo", "//sitio-malicioso.test"],
+        ["bucle a login", {pathname: "/login"}],
+        ["bucle a registro", {pathname: "/registro"}]
+    ])("ignora una ruta de retorno insegura (%s) y redirige al Home", async (_, fromInvalido) => {
+        mockLocationState = {from: fromInvalido};
+
+        autenticarUsuario.mockResolvedValue({
+            usuario: usuarioPrueba,
+            token: tokenPrueba
+        });
+
+        renderizarLogin();
+        completarFormulario();
+
+        expect(await screen.findByText("Autenticado")).toBeInTheDocument();
+
+        expect(mockNavigate).toHaveBeenCalledWith("/", {replace: true});
     });
 });
