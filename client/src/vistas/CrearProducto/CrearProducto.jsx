@@ -46,7 +46,9 @@ function CrearProducto() {
             const msg =
                 error.message || "Ocurrió un error al crear el producto.";
 
-            mostrarToast(msg, "error");
+            if (!error.sesionExpirada) {
+                mostrarToast(msg, "error");
+            }
 
             throw new Error(msg);
         }

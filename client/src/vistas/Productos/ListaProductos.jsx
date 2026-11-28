@@ -6,6 +6,7 @@ import { obtenerCategorias } from "../../services/categoriasService";
 import { obtenerProductos, eliminarProducto } from "../../services/productosService";
 import ConfirmModal from "../../components/ConfirmModal/ConfirmModal";
 import { useCart } from "../../context/CartContext";
+import { useAuth } from "../../context/AuthContext";
 import { useToast } from "../../context/ToastContext";
 import ErrorState from "../../components/ErrorState/ErrorState";
 
@@ -34,9 +35,16 @@ function ListaProductos() {
     const [error, setError] = useState(null);
 
     const { agregarAlCarrito, sincronizarProducto } = useCart();
+    const { esAdmin } = useAuth();
     const { mostrarToast } = useToast();
     const [productoAEliminar, setProductoAEliminar] = useState(null);
     const [eliminando, setEliminando] = useState(false);
+
+    useEffect(() => {
+        if (!esAdmin) {
+            setProductoAEliminar(null);
+        }
+    }, [esAdmin]);
 
     const [recarga, setRecarga] = useState(0);
     const [inputBusqueda, setInputBusqueda] = useState(busquedaParam);
@@ -191,7 +199,9 @@ function ListaProductos() {
             }
         } catch (err) {
             setProductoAEliminar(null);
-            mostrarToast(err.message || "No se pudo eliminar el producto. Intentá nuevamente.", "error");
+            if (!err.sesionExpirada) {
+                mostrarToast(err.message || "No se pudo eliminar el producto. Intentá nuevamente.", "error");
+            }
         } finally {
             setEliminando(false);
         }
@@ -220,13 +230,15 @@ function ListaProductos() {
                             </p>
                         </div>
 
-                        <Link
-                            to="/admin/crear-producto"
-                            className="productos-crear-link"
-                        >
-                            <Plus size={18} aria-hidden="true"/>
-                            <span>Agregar producto</span>
-                        </Link>
+                        {esAdmin && (
+                            <Link
+                                to="/admin/crear-producto"
+                                className="productos-crear-link"
+                            >
+                                <Plus size={18} aria-hidden="true"/>
+                                <span>Agregar producto</span>
+                            </Link>
+                        )}
                     </div>
                 </div>
 
@@ -306,8 +318,8 @@ function ListaProductos() {
                                 <ProductCard
                                     producto={producto}
                                     onAgregarAlCarrito={agregarAlCarrito}
-                                    mostrarEditar
-                                    onEliminar={(prod) => setProductoAEliminar(prod)}
+                                    mostrarEditar={esAdmin}
+                                    onEliminar={esAdmin ? (prod) => setProductoAEliminar(prod) : undefined}
                                 />
                             </div>
                         ))}
@@ -371,15 +383,17 @@ function ListaProductos() {
                     </nav>
                 )}
 
-                <ConfirmModal
-                    show={Boolean(productoAEliminar)}
-                    title="Eliminar producto"
-                    message={`¿Confirmás que querés eliminar "${productoAEliminar?.nombre || ""}"? Esta acción no se puede deshacer.`}
-                    actionLabel="Eliminar definitivamente"
-                    onConfirmar={handleConfirmarEliminar}
-                    onCancelar={() => setProductoAEliminar(null)}
-                    procesando={eliminando}
-                />
+                {esAdmin && (
+                    <ConfirmModal
+                        show={Boolean(productoAEliminar)}
+                        title="Eliminar producto"
+                        message={`¿Confirmás que querés eliminar "${productoAEliminar?.nombre || ""}"? Esta acción no se puede deshacer.`}
+                        actionLabel="Eliminar definitivamente"
+                        onConfirmar={handleConfirmarEliminar}
+                        onCancelar={() => setProductoAEliminar(null)}
+                        procesando={eliminando}
+                    />
+                )}
             </div>
         </section>
     );

@@ -1,8 +1,9 @@
 import {useEffect, useId, useRef, useState} from "react";
 import {NavLink, useNavigate} from "react-router-dom";
-import {ChevronDown, CircleAlert, LogOut, UserRound} from "lucide-react";
+import {ChevronDown, CircleAlert, LogOut, Plus, UserRound} from "lucide-react";
 
 import {CODIGOS_ERROR_SESION, useAuth} from "../../context/AuthContext";
+import {ROLES} from "../../constants/roles";
 
 import {useToast} from "../../context/ToastContext";
 import "./MenuCuenta.styles.css";
@@ -147,7 +148,7 @@ export function PanelCuenta({onCerrar, id}) {
                         {usuario.email}
                     </span>
 
-                    {usuario.rol === "ADMIN" && (
+                    {usuario.rol === ROLES.ADMIN && (
                         <span className="menu-cuenta__rol">
                             Administrador
                         </span>
@@ -157,6 +158,17 @@ export function PanelCuenta({onCerrar, id}) {
 
             {errorSesion && (
                 <AvisoSesion onCerrar={onCerrar}/>
+            )}
+
+            {usuario?.rol === ROLES.ADMIN && (
+                <NavLink
+                    to="/admin/crear-producto"
+                    className="menu-cuenta__accion"
+                    onClick={onCerrar}
+                >
+                    <Plus size={16} aria-hidden="true"/>
+                    Agregar producto
+                </NavLink>
             )}
 
             {usuario && (

@@ -96,8 +96,9 @@
 }
 
 
-/* ===== CERRAR SESIÓN ===== */
+/* ===== ACCIONES DE CUENTA Y CERRAR SESIÓN ===== */
 
+.menu-cuenta__accion,
 .menu-cuenta__logout {
     display: flex;
     align-items: center;
@@ -116,15 +117,23 @@
     font-weight: var(--font-medium);
 
     text-align: left;
+    text-decoration: none;
 
     cursor: pointer;
     transition: background-color 0.2s ease;
 }
 
-.menu-cuenta__logout:hover {
-    background-color: var(--color-surface-hover);
+.menu-cuenta__accion {
+    border-bottom: 1px solid var(--border-medium);
 }
 
+.menu-cuenta__accion:hover,
+.menu-cuenta__logout:hover {
+    background-color: var(--color-surface-hover);
+    color: var(--color-primary);
+}
+
+.menu-cuenta__accion:focus-visible,
 .menu-cuenta__logout:focus-visible {
     outline: 2px solid var(--color-primary);
     outline-offset: -3px;
@@ -266,6 +275,7 @@
         font-size: 0.875rem;
     }
 
+    .cuenta-panel-mobile .menu-cuenta__accion,
     .cuenta-panel-mobile .menu-cuenta__logout {
         min-height: 48px;
         padding: 1rem 1.5rem;
