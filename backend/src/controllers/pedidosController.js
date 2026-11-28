@@ -1,19 +1,65 @@
 const createError = require('http-errors');
-const mongoose = require('mongoose');
 const Order = require('../models/Order');
 const Product = require('../models/Product');
 const { ROL } = require('../models/User');
 const asyncHandler = require('../utils/asyncHandler');
+const redondearMoneda = require('../utils/redondearMoneda');
 const successResponse = require('../utils/successResponse');
 
 const OBJECT_ID_REGEX = /^[0-9a-fA-F]{24}$/;
+const MAX_ITEMS_POR_PEDIDO = 50;
+
+const obtenerUsuarioIdValido = (req) => {
+  const usuarioId = req.usuario?._id;
+  if (!usuarioId || !OBJECT_ID_REGEX.test(String(usuarioId))) {
+    throw createError.Unauthorized('Usuario no autenticado.');
+  }
+
+  return String(usuarioId);
+};
+
+const revertirStock = async (decrementos, contexto) => {
+  if (decrementos.length === 0) {
+    return;
+  }
+
+  try {
+    const resultados = await Promise.allSettled(
+      decrementos.map(({ producto, cantidad }) =>
+        Product.updateOne({ _id: producto._id }, { $inc: { stock: cantidad } })
+      )
+    );
+
+    const fallos = resultados
+      .map((resultado, indice) => ({ resultado, item: decrementos[indice] }))
+      .filter(({ resultado }) => resultado.status === 'rejected')
+      .map(({ resultado, item }) => ({
+        productoId: String(item.producto._id),
+        cantidad: item.cantidad,
+        error: resultado.reason?.message || String(resultado.reason)
+      }));
+
+    if (fallos.length > 0) {
+      console.error('[CRITICAL][PEDIDOS_ROLLBACK] Falló la reversión de stock:', {
+        contexto,
+        fallos
+      });
+    }
+  } catch (rollbackError) {
+    console.error('[CRITICAL][PEDIDOS_ROLLBACK] Error inesperado al revertir stock:', {
+      contexto,
+      decrementos: decrementos.map(({ producto, cantidad }) => ({
+        productoId: String(producto._id),
+        cantidad
+      })),
+      error: rollbackError?.message || String(rollbackError)
+    });
+  }
+};
 
 // Registra un nuevo pedido autenticado, validando stock y calculando precios en el servidor
 const crearPedido = asyncHandler(async (req, res) => {
-  const usuarioId = req.usuario?._id || req.usuario?.id;
-  if (!usuarioId) {
-    throw createError.Unauthorized('Usuario no autenticado.');
-  }
+  const usuarioId = obtenerUsuarioIdValido(req);
 
   const rawItems = Array.isArray(req.body)
     ? req.body
@@ -21,6 +67,12 @@ const crearPedido = asyncHandler(async (req, res) => {
 
   if (!Array.isArray(rawItems) || rawItems.length === 0) {
     throw createError.BadRequest('El pedido debe incluir una lista no vacía de items.');
+  }
+
+  if (rawItems.length > MAX_ITEMS_POR_PEDIDO) {
+    throw createError.BadRequest(
+      `El pedido no puede superar los ${MAX_ITEMS_POR_PEDIDO} ítems.`
+    );
   }
 
   // Normalizar y validar estructura inicial de cada item
@@ -46,14 +98,23 @@ const crearPedido = asyncHandler(async (req, res) => {
     mapaItems.set(productoId, (mapaItems.get(productoId) || 0) + cantidad);
   }
 
-  // 1. Fase de verificación previa: existencia y stock
-  const productosEncontrados = [];
-  for (const [productoId, cantidadRequerida] of mapaItems.entries()) {
-    const producto = await Product.findById(productoId);
+  // Ordenar IDs determinísticamente para reducir contención ante pedidos concurrentes
+  const idsOrdenados = Array.from(mapaItems.keys()).sort();
+
+  // 1. Fase de verificación previa en una sola consulta: existencia y stock
+  const productos = await Product.find({ _id: { $in: idsOrdenados } });
+  const productosPorId = new Map(
+    productos.map((producto) => [String(producto._id), producto])
+  );
+
+  const productosValidados = [];
+  for (const productoId of idsOrdenados) {
+    const producto = productosPorId.get(productoId);
     if (!producto) {
       throw createError.NotFound(`No se encontró el producto con id '${productoId}'.`);
     }
 
+    const cantidadRequerida = mapaItems.get(productoId);
     const stockActual = Number(producto.stock) || 0;
     if (stockActual < cantidadRequerida) {
       throw createError.BadRequest(
@@ -61,7 +122,7 @@ const crearPedido = asyncHandler(async (req, res) => {
       );
     }
 
-    productosEncontrados.push({
+    productosValidados.push({
       producto,
       cantidad: cantidadRequerida
     });
@@ -71,40 +132,41 @@ const crearPedido = asyncHandler(async (req, res) => {
   const decrementosExitosos = [];
   let errorDecremento = null;
 
-  for (const { producto, cantidad } of productosEncontrados) {
-    const actualizado = await Product.findOneAndUpdate(
-      { _id: producto._id, stock: { $gte: cantidad } },
-      { $inc: { stock: -cantidad } },
-      { returnDocument: 'after' }
-    );
-
-    if (!actualizado) {
-      errorDecremento = createError.Conflict(
-        `No fue posible reservar stock para "${producto.nombre}". Stock insuficiente o modificado concurrentemente.`
+  try {
+    for (const { producto, cantidad } of productosValidados) {
+      const actualizado = await Product.findOneAndUpdate(
+        { _id: producto._id, stock: { $gte: cantidad } },
+        { $inc: { stock: -cantidad } },
+        { returnDocument: 'after' }
       );
-      break;
-    }
 
-    decrementosExitosos.push({ id: producto._id, cantidad });
+      if (!actualizado) {
+        errorDecremento = createError.Conflict(
+          `No fue posible reservar stock para "${producto.nombre}". Stock insuficiente o modificado concurrentemente.`
+        );
+        break;
+      }
+
+      decrementosExitosos.push({ producto: actualizado, cantidad });
+    }
+  } catch (err) {
+    await revertirStock(decrementosExitosos, 'error_fase_decremento');
+    throw err;
   }
 
   // Si falló algún decremento, revertir los que se hayan aplicado
   if (errorDecremento) {
-    await Promise.all(
-      decrementosExitosos.map(({ id, cantidad }) =>
-        Product.updateOne({ _id: id }, { $inc: { stock: cantidad } })
-      )
-    );
+    await revertirStock(decrementosExitosos, 'conflicto_stock');
     throw errorDecremento;
   }
 
-  // 3. Fase de creación del pedido en base de datos
+  // 3. Fase de creación del pedido usando el documento devuelto por findOneAndUpdate
   try {
     let total = 0;
-    const itemsParaGuardar = productosEncontrados.map(({ producto, cantidad }) => {
-      const precio = Number(producto.precio) || 0;
-      const subtotal = precio * cantidad;
-      total += subtotal;
+    const itemsParaGuardar = decrementosExitosos.map(({ producto, cantidad }) => {
+      const precio = redondearMoneda(Number(producto.precio) || 0);
+      const subtotal = redondearMoneda(precio * cantidad);
+      total = redondearMoneda(total + subtotal);
 
       return {
         producto: producto._id,
@@ -125,21 +187,14 @@ const crearPedido = asyncHandler(async (req, res) => {
     return successResponse(res, { statusCode: 201, data: nuevoPedido });
   } catch (err) {
     // Rollback total del stock si falla la persistencia de la orden
-    await Promise.all(
-      decrementosExitosos.map(({ id, cantidad }) =>
-        Product.updateOne({ _id: id }, { $inc: { stock: cantidad } })
-      )
-    );
+    await revertirStock(decrementosExitosos, 'error_creacion_pedido');
     throw err;
   }
 });
 
 // Devuelve los pedidos del usuario autenticado
 const listarPedidosUsuario = asyncHandler(async (req, res) => {
-  const usuarioId = req.usuario?._id || req.usuario?.id;
-  if (!usuarioId) {
-    throw createError.Unauthorized('Usuario no autenticado.');
-  }
+  const usuarioId = obtenerUsuarioIdValido(req);
 
   const pedidos = await Order.find({ usuario: usuarioId }).sort({ createdAt: -1 });
   return successResponse(res, { data: pedidos });
@@ -147,8 +202,8 @@ const listarPedidosUsuario = asyncHandler(async (req, res) => {
 
 // Devuelve el detalle de un pedido específico del usuario
 const obtenerPedidoPorId = asyncHandler(async (req, res) => {
+  const usuarioId = obtenerUsuarioIdValido(req);
   const { id } = req.params;
-  const usuarioId = req.usuario?._id || req.usuario?.id;
 
   if (!OBJECT_ID_REGEX.test(id)) {
     throw createError.BadRequest(`El id '${id}' no es válido`);
@@ -159,7 +214,7 @@ const obtenerPedidoPorId = asyncHandler(async (req, res) => {
     throw createError.NotFound(`No se encontró ningún pedido con id '${id}'.`);
   }
 
-  if (pedido.usuario.toString() !== String(usuarioId) && req.usuario?.rol !== ROL.ADMIN) {
+  if (pedido.usuario.toString() !== usuarioId && req.usuario?.rol !== ROL.ADMIN) {
     throw createError.Forbidden('No tenés permisos para visualizar este pedido.');
   }
 
@@ -167,6 +222,7 @@ const obtenerPedidoPorId = asyncHandler(async (req, res) => {
 });
 
 module.exports = {
+  MAX_ITEMS_POR_PEDIDO,
   crearPedido,
   listarPedidosUsuario,
   obtenerPedidoPorId
