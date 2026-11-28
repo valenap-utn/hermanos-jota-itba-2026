@@ -2,6 +2,7 @@ const request = require('supertest');
 const mongoose = require('mongoose');
 const { randomBytes } = require('node:crypto');
 const app = require('../../src/app');
+const { MAX_ITEMS_POR_PEDIDO } = require('../../src/controllers/pedidosController');
 const Product = require('../../src/models/Product');
 const Order = require('../../src/models/Order');
 const { User, ROL } = require('../../src/models/User');
@@ -70,6 +71,13 @@ describe('Pedidos API (/api/pedidos)', () => {
 
       expect(res.status).toBe(401);
     });
+
+    it('rechaza GET /api/pedidos/:id sin token con 401', async () => {
+      const validId = new mongoose.Types.ObjectId().toString();
+      const res = await request(app).get(`/api/pedidos/${validId}`);
+
+      expect(res.status).toBe(401);
+    });
   });
 
   describe('Validaciones de entrada (400)', () => {
@@ -83,6 +91,23 @@ describe('Pedidos API (/api/pedidos)', () => {
 
       expect(res.status).toBe(400);
       expect(res.body.message).toMatch(/debe incluir una lista no vacía/i);
+    });
+
+    it('rechaza pedidos que superan el máximo de ítems permitidos', async () => {
+      const { token } = await registrarYLoguear();
+      const validId = new mongoose.Types.ObjectId().toString();
+      const items = Array.from({ length: MAX_ITEMS_POR_PEDIDO + 1 }, () => ({
+        id: validId,
+        cantidad: 1,
+      }));
+
+      const res = await request(app)
+        .post('/api/pedidos')
+        .set('Authorization', `Bearer ${token}`)
+        .send({ items });
+
+      expect(res.status).toBe(400);
+      expect(res.body.message).toMatch(/no puede superar los/i);
     });
 
     it('rechaza id de producto con formato inválido', async () => {
@@ -108,6 +133,17 @@ describe('Pedidos API (/api/pedidos)', () => {
 
       expect(res.status).toBe(400);
       expect(res.body.message).toMatch(/cantidad solicitada debe ser un número entero mayor a 0/i);
+    });
+
+    it('rechaza GET /api/pedidos/:id con formato de id inválido (400)', async () => {
+      const { token } = await registrarYLoguear();
+
+      const res = await request(app)
+        .get('/api/pedidos/id-invalido')
+        .set('Authorization', `Bearer ${token}`);
+
+      expect(res.status).toBe(400);
+      expect(res.body.message).toMatch(/no es válido/i);
     });
   });
 
@@ -219,6 +255,205 @@ describe('Pedidos API (/api/pedidos)', () => {
         .get(`/api/pedidos/${pedidoId}`)
         .set('Authorization', `Bearer ${tokenAdmin}`);
       expect(resAdmin.status).toBe(200);
+    });
+
+    it('responde 404 en GET /api/pedidos/:id cuando el pedido no existe', async () => {
+      const { token } = await registrarYLoguear();
+      const idInexistente = new mongoose.Types.ObjectId().toString();
+
+      const res = await request(app)
+        .get(`/api/pedidos/${idInexistente}`)
+        .set('Authorization', `Bearer ${token}`);
+
+      expect(res.status).toBe(404);
+      expect(res.body.message).toMatch(/No se encontró ningún pedido/i);
+    });
+
+    it('agrupa productos duplicados y redondea montos decimales a 2 decimales', async () => {
+      const { token } = await registrarYLoguear();
+      const prod1 = await crearProductoDB({ nombre: 'Lámpara', precio: 19.99, stock: 10 });
+      const prod2 = await crearProductoDB({ nombre: 'Florero', precio: 0.1, stock: 10 });
+      const prod3 = await crearProductoDB({ nombre: 'Posavaso', precio: 0.2, stock: 10 });
+
+      const res = await request(app)
+        .post('/api/pedidos')
+        .set('Authorization', `Bearer ${token}`)
+        .send({
+          items: [
+            { id: prod1._id.toString(), cantidad: 1 },
+            { id: prod1._id.toString(), cantidad: 2 },
+            { id: prod2._id.toString(), cantidad: 1 },
+            { id: prod3._id.toString(), cantidad: 1 },
+          ],
+        });
+
+      expect(res.status).toBe(201);
+      const itemLampara = res.body.data.items.find(
+        (item) => item.producto === prod1._id.toString()
+      );
+      expect(itemLampara.cantidad).toBe(3);
+      expect(itemLampara.subtotal).toBe(59.97);
+      expect(res.body.data.total).toBe(60.27);
+
+      const prod1Actualizado = await Product.findById(prod1._id);
+      expect(prod1Actualizado.stock).toBe(7);
+    });
+
+    it('calcula precio y subtotal usando el documento actualizado por findOneAndUpdate', async () => {
+      const { token } = await registrarYLoguear();
+      const producto = await crearProductoDB({ nombre: 'Mesa Actualizable', precio: 1000, stock: 5 });
+
+      const originalFindOneAndUpdate = Product.findOneAndUpdate.bind(Product);
+      const spy = jest.spyOn(Product, 'findOneAndUpdate').mockImplementation(async (filtro, update, opciones) => {
+        await Product.updateOne({ _id: producto._id }, { $set: { precio: 1500.5 } });
+        return originalFindOneAndUpdate(filtro, update, opciones);
+      });
+
+      try {
+        const res = await request(app)
+          .post('/api/pedidos')
+          .set('Authorization', `Bearer ${token}`)
+          .send({ items: [{ id: producto._id.toString(), cantidad: 2 }] });
+
+        expect(res.status).toBe(201);
+        expect(res.body.data.items[0].precio).toBe(1500.5);
+        expect(res.body.data.items[0].subtotal).toBe(3001);
+        expect(res.body.data.total).toBe(3001);
+      } finally {
+        spy.mockRestore();
+      }
+    });
+  });
+
+  describe('Concurrencia y rollback de stock', () => {
+    it('maneja pedidos concurrentes sobre el mismo stock sin dejar stock negativo', async () => {
+      const { token: token1 } = await registrarYLoguear({ email: 'conc1@example.com' });
+      const { token: token2 } = await registrarYLoguear({ email: 'conc2@example.com' });
+      const producto = await crearProductoDB({ nombre: 'Escritorio Limitado', stock: 3 });
+
+      const [res1, res2] = await Promise.all([
+        request(app)
+          .post('/api/pedidos')
+          .set('Authorization', `Bearer ${token1}`)
+          .send({ items: [{ id: producto._id.toString(), cantidad: 2 }] }),
+        request(app)
+          .post('/api/pedidos')
+          .set('Authorization', `Bearer ${token2}`)
+          .send({ items: [{ id: producto._id.toString(), cantidad: 2 }] }),
+      ]);
+
+      const estados = [res1.status, res2.status].sort((a, b) => a - b);
+      expect(estados[0]).toBe(201);
+      expect([400, 409]).toContain(estados[1]);
+
+      const productoFinal = await Product.findById(producto._id);
+      expect(productoFinal.stock).toBe(1);
+
+      const totalOrdenes = await Order.countDocuments();
+      expect(totalOrdenes).toBe(1);
+    });
+
+    it('revierte el stock del primer producto si falla la reserva atómica del segundo (409)', async () => {
+      const { token } = await registrarYLoguear();
+      const prodA = await crearProductoDB({ nombre: 'Producto A', stock: 5 });
+      const prodB = await crearProductoDB({ nombre: 'Producto B', stock: 3 });
+
+      const originalFindOneAndUpdate = Product.findOneAndUpdate.bind(Product);
+      let llamadas = 0;
+      const spy = jest.spyOn(Product, 'findOneAndUpdate').mockImplementation((filtro, update, opciones) => {
+        llamadas += 1;
+        if (llamadas === 2) {
+          return Promise.resolve(null);
+        }
+        return originalFindOneAndUpdate(filtro, update, opciones);
+      });
+
+      try {
+        const res = await request(app)
+          .post('/api/pedidos')
+          .set('Authorization', `Bearer ${token}`)
+          .send({
+            items: [
+              { id: prodA._id.toString(), cantidad: 2 },
+              { id: prodB._id.toString(), cantidad: 2 },
+            ],
+          });
+
+        expect(res.status).toBe(409);
+        expect(res.body.message).toMatch(/No fue posible reservar stock/i);
+      } finally {
+        spy.mockRestore();
+      }
+
+      const [prodAFinal, prodBFinal] = await Promise.all([
+        Product.findById(prodA._id),
+        Product.findById(prodB._id),
+      ]);
+      expect(prodAFinal.stock).toBe(5);
+      expect(prodBFinal.stock).toBe(3);
+      expect(await Order.countDocuments()).toBe(0);
+    });
+
+    it('revierte el stock si falla Order.create (500)', async () => {
+      const { token } = await registrarYLoguear();
+      const producto = await crearProductoDB({ nombre: 'Biblioteca', stock: 6 });
+
+      const createSpy = jest
+        .spyOn(Order, 'create')
+        .mockRejectedValueOnce(new Error('Fallo simulado al persistir orden'));
+
+      try {
+        const res = await request(app)
+          .post('/api/pedidos')
+          .set('Authorization', `Bearer ${token}`)
+          .send({ items: [{ id: producto._id.toString(), cantidad: 4 }] });
+
+        expect(res.status).toBe(500);
+      } finally {
+        createSpy.mockRestore();
+      }
+
+      const productoFinal = await Product.findById(producto._id);
+      expect(productoFinal.stock).toBe(6);
+      expect(await Order.countDocuments()).toBe(0);
+    });
+
+    it('registra log crítico y preserva el error original si también falla el rollback', async () => {
+      const { token } = await registrarYLoguear();
+      const producto = await crearProductoDB({ nombre: 'Aparador', stock: 4 });
+
+      const createSpy = jest
+        .spyOn(Order, 'create')
+        .mockRejectedValueOnce(new Error('Fallo de persistencia'));
+      const rollbackSpy = jest
+        .spyOn(Product, 'updateOne')
+        .mockRejectedValueOnce(new Error('Fallo de conexión en rollback'));
+      const consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+
+      try {
+        const res = await request(app)
+          .post('/api/pedidos')
+          .set('Authorization', `Bearer ${token}`)
+          .send({ items: [{ id: producto._id.toString(), cantidad: 2 }] });
+
+        expect(res.status).toBe(500);
+        expect(consoleErrorSpy).toHaveBeenCalledWith(
+          expect.stringContaining('[CRITICAL][PEDIDOS_ROLLBACK]'),
+          expect.objectContaining({
+            contexto: 'error_creacion_pedido',
+            fallos: expect.arrayContaining([
+              expect.objectContaining({
+                productoId: producto._id.toString(),
+                cantidad: 2,
+              }),
+            ]),
+          })
+        );
+      } finally {
+        createSpy.mockRestore();
+        rollbackSpy.mockRestore();
+        consoleErrorSpy.mockRestore();
+      }
     });
   });
 });
