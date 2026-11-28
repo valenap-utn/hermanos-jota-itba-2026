@@ -1,9 +1,11 @@
 const jwt = require('jsonwebtoken');
 const createError = require('http-errors');
 const mongoose = require('mongoose');
-const { User } = require('../models/User');
+const { User, ROL } = require('../models/User');
 const { obtenerConfiguracionJWT } = require('../config/jwt');
 const asyncHandler = require('../utils/asyncHandler');
+
+const ROLES_VALIDOS = new Set(Object.values(ROL));
 
 const autenticarUsuario = asyncHandler(async (req, res, next) => {
     const authorization = req.headers.authorization;
@@ -60,6 +62,43 @@ const autenticarUsuario = asyncHandler(async (req, res, next) => {
     next();
 });
 
+const requerirRol = (...rolesPermitidos) => {
+    if (rolesPermitidos.length === 0) {
+        throw new Error('requerirRol requiere al menos un rol permitido.');
+    }
+
+    const rolesInvalidos = rolesPermitidos.filter(
+        (rol) => typeof rol !== 'string' || !ROLES_VALIDOS.has(rol)
+    );
+
+    if (rolesInvalidos.length > 0) {
+        throw new Error(
+            `Rol no válido en requerirRol: ${rolesInvalidos.join(', ')}.`
+        );
+    }
+
+    const rolesSet = new Set(rolesPermitidos);
+
+    return (req, res, next) => {
+        if (!req.usuario) {
+            return next(
+                createError.Unauthorized('Usuario no autenticado.')
+            );
+        }
+
+        if (!rolesSet.has(req.usuario.rol)) {
+            return next(
+                createError.Forbidden(
+                    'No tenés permisos para realizar esta acción.'
+                )
+            );
+        }
+
+        return next();
+    };
+};
+
 module.exports = {
     autenticarUsuario,
+    requerirRol,
 };
