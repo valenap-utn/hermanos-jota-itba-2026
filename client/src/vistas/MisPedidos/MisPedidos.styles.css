@@ -1,0 +1,469 @@
+/* ================= VISTAS DE PEDIDOS ================= */
+
+.pedidos-pagina {
+    padding: 3.5rem 1rem 4.5rem;
+}
+
+.pedidos-contenedor {
+    max-width: 1020px;
+    margin-inline: auto;
+}
+
+.pedidos-encabezado {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 1.25rem;
+    margin-bottom: 2.25rem;
+    padding-bottom: 1.5rem;
+    border-bottom: 1px solid var(--border-medium);
+}
+
+.pedidos-eyebrow {
+    margin: 0 0 0.5rem;
+    color: var(--color-primary);
+    text-transform: uppercase;
+    letter-spacing: var(--cta-letter-spacing);
+    font-weight: var(--font-medium);
+}
+
+.pedidos-titulo {
+    margin: 0 0 0.5rem;
+    color: var(--color-text-titles);
+    font-size: clamp(1.85rem, 3vw, 2.5rem);
+}
+
+.pedidos-subtitulo {
+    margin: 0;
+    color: var(--color-text-muted);
+}
+
+.pedidos-encabezado__acciones {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+}
+
+.pedidos-btn-accion {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+    padding: 0.7rem 1.15rem;
+    font-size: 0.8rem;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.pedidos-estado-centrado {
+    min-height: 300px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+}
+
+.pedidos-vacio {
+    max-width: 600px;
+    margin: 2rem auto;
+    padding: 3rem 2rem;
+    text-align: center;
+    background-color: var(--color-surface-light);
+    border: 1px solid var(--border-soft);
+}
+
+.pedidos-vacio__icono {
+    margin-bottom: 1.25rem;
+    color: var(--color-primary);
+}
+
+.pedidos-vacio__titulo {
+    margin: 0 0 0.75rem;
+    color: var(--color-text-titles);
+    font-size: 1.5rem;
+}
+
+.pedidos-vacio__texto {
+    margin: 0 auto 1.75rem;
+    color: var(--color-text-muted);
+}
+
+/* ----- Lista y tarjetas ----- */
+
+.pedidos-lista {
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+}
+
+.pedido-card {
+    padding: 1.5rem 1.75rem;
+    background-color: var(--color-surface-light);
+    border: 1px solid var(--border-medium);
+}
+
+.pedido-card__header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding-bottom: 1rem;
+    border-bottom: 1px solid var(--border-soft);
+}
+
+.pedido-card__codigo {
+    margin: 0 0 0.25rem;
+    color: var(--color-primary);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.95rem;
+    font-weight: var(--font-bold);
+    word-break: break-all;
+}
+
+.pedido-card__fecha {
+    margin: 0;
+    color: var(--color-text-secondary);
+}
+
+.pedido-card__cliente {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.45rem 0.85rem;
+    margin-top: 0.85rem;
+    padding: 0.65rem 0.9rem;
+    background-color: var(--color-surface-subtle);
+    border: 1px solid var(--border-light);
+    font-size: 0.875rem;
+}
+
+.pedido-card__cliente-nombre {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    color: var(--color-dark-gray);
+    font-weight: var(--font-medium);
+}
+
+.pedido-card__cliente-email {
+    color: var(--color-text-secondary);
+    overflow-wrap: anywhere;
+}
+
+.pedido-estado {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.3rem 0.75rem;
+    border: 1px solid var(--border-strong);
+    font-size: 0.75rem;
+    font-weight: var(--font-medium);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    white-space: nowrap;
+}
+
+.pedido-estado--confirmado,
+.pedido-estado--entregado {
+    border-color: var(--color-secondary);
+    background-color: rgba(135, 169, 107, 0.18);
+    color: #365024;
+}
+
+.pedido-estado--pendiente {
+    border-color: var(--color-premium);
+    background-color: rgba(212, 164, 55, 0.16);
+    color: #6b4e0b;
+}
+
+.pedido-estado--enviado {
+    border-color: var(--color-primary);
+    background-color: rgba(160, 82, 45, 0.12);
+    color: var(--color-primary);
+}
+
+.pedido-estado--cancelado {
+    border-color: var(--color-error);
+    background-color: rgba(163, 32, 32, 0.1);
+    color: var(--color-error);
+}
+
+.pedido-card__items {
+    list-style: none;
+    margin: 1rem 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+.pedido-card__item {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 1rem;
+    font-size: 0.925rem;
+}
+
+.pedido-card__item-nombre {
+    color: var(--color-dark-gray);
+}
+
+.pedido-card__item-subtotal {
+    color: var(--color-text-secondary);
+    font-weight: var(--font-medium);
+    white-space: nowrap;
+}
+
+.pedido-card__footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--border-soft);
+}
+
+.pedido-card__resumen {
+    display: flex;
+    align-items: baseline;
+    gap: 0.9rem;
+}
+
+.pedido-card__unidades {
+    color: var(--color-text-tertiary);
+    text-transform: uppercase;
+}
+
+.pedido-card__total {
+    color: var(--color-primary);
+    font-family: var(--font-editorial), Georgia, serif;
+    font-size: 1.25rem;
+}
+
+.pedido-card__link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    color: var(--color-primary);
+    font-size: 0.8rem;
+    text-decoration: none;
+    border-bottom: 1px solid transparent;
+    padding-bottom: 0.1rem;
+    transition: border-color 0.2s ease;
+}
+
+.pedido-card__link:hover {
+    color: var(--color-primary);
+    border-bottom-color: var(--color-primary);
+}
+
+/* ----- Detalle de pedido ----- */
+
+.pedido-volver {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    margin-bottom: 1.5rem;
+    color: var(--color-primary);
+    font-size: 0.825rem;
+    text-decoration: none;
+}
+
+.pedido-volver:hover {
+    color: var(--color-primary);
+    text-decoration: underline;
+    text-underline-offset: 4px;
+}
+
+.pedido-detalle-card {
+    padding: 2rem;
+    background-color: var(--color-surface-light);
+    border: 1px solid var(--border-medium);
+}
+
+.pedido-detalle__meta {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 1rem;
+    margin: 0 0 1.75rem;
+    padding: 1.15rem 1.25rem;
+    background-color: var(--color-surface-subtle);
+    border: 1px solid var(--border-soft);
+}
+
+.pedido-detalle__meta-item dt {
+    margin-bottom: 0.25rem;
+    color: var(--color-text-tertiary);
+    font-size: var(--caption-size);
+    font-weight: var(--font-medium);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
+.pedido-detalle__meta-item dd {
+    margin: 0;
+    color: var(--color-dark-gray);
+    font-weight: var(--font-medium);
+    overflow-wrap: anywhere;
+}
+
+.pedido-detalle__items {
+    display: flex;
+    flex-direction: column;
+    gap: 0.9rem;
+    margin-bottom: 1.75rem;
+}
+
+.pedido-detalle__item {
+    display: flex;
+    align-items: center;
+    gap: 1.15rem;
+    padding: 1rem;
+    background-color: var(--color-surface-subtle);
+    border: 1px solid var(--border-soft);
+}
+
+.pedido-detalle__item-img {
+    width: 82px;
+    height: 68px;
+    flex-shrink: 0;
+    object-fit: contain;
+    background-color: var(--color-surface-img);
+    border: 1px solid var(--border-soft);
+}
+
+.pedido-detalle__item-info {
+    flex: 1;
+    min-width: 0;
+}
+
+.pedido-detalle__item-nombre {
+    margin: 0 0 0.2rem;
+    color: var(--color-text-titles);
+    font-family: var(--font-editorial), Georgia, serif;
+    font-size: 1.1rem;
+    font-weight: var(--font-regular);
+}
+
+.pedido-detalle__item-nombre a {
+    color: inherit;
+    text-decoration: none;
+}
+
+.pedido-detalle__item-nombre a:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+.pedido-detalle__item-meta {
+    margin: 0;
+    color: var(--color-text-secondary);
+    font-size: 0.85rem;
+}
+
+.pedido-detalle__item-subtotal {
+    color: var(--color-dark-gray);
+    font-weight: var(--font-bold);
+    white-space: nowrap;
+}
+
+.pedido-detalle__total {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-top: 1.25rem;
+    border-top: 2px solid var(--border-emphasis);
+    color: var(--color-primary);
+    font-family: var(--font-editorial), Georgia, serif;
+    font-size: 1.4rem;
+}
+
+/* ----- Admin pedidos: métricas y filtros ----- */
+
+.admin-pedidos-metricas {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+}
+
+.admin-pedidos-metrica {
+    padding: 1.15rem 1.35rem;
+    background-color: var(--color-surface-light);
+    border: 1px solid var(--border-soft);
+}
+
+.admin-pedidos-metrica__label {
+    display: block;
+    margin-bottom: 0.3rem;
+    color: var(--color-text-tertiary);
+    text-transform: uppercase;
+}
+
+.admin-pedidos-metrica__valor {
+    color: var(--color-primary);
+    font-family: var(--font-editorial), Georgia, serif;
+    font-size: 1.5rem;
+}
+
+.admin-pedidos-filtros .input-group-text,
+.admin-pedidos-filtros .form-control,
+.admin-pedidos-filtros .form-select {
+    border-color: var(--border-field);
+    background-color: var(--color-white);
+    color: var(--color-text-titles);
+    border-radius: 0;
+    border-width: 1px;
+    padding: 0.75rem 1rem;
+    font-size: 0.95rem;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.admin-pedidos-filtros .input-group-text {
+    background-color: var(--color-background);
+    color: var(--color-primary);
+}
+
+.admin-pedidos-filtros .input-group:focus-within .input-group-text,
+.admin-pedidos-filtros .input-group:focus-within .form-control {
+    border-color: var(--color-primary);
+    box-shadow: none;
+}
+
+.admin-pedidos-filtros .input-group:focus-within {
+    box-shadow: 0 0 0 0.25rem var(--border-soft);
+}
+
+.admin-pedidos-filtros .form-select:focus {
+    border-color: var(--color-primary);
+    box-shadow: 0 0 0 0.25rem var(--border-soft);
+}
+
+.admin-pedidos-filtros .form-control::placeholder {
+    color: var(--color-gray);
+    opacity: 1;
+}
+
+@media (max-width: 680px) {
+    .pedidos-pagina {
+        padding: 2.25rem 0.75rem 3.5rem;
+    }
+
+    .pedido-card,
+    .pedido-detalle-card {
+        padding: 1.25rem;
+    }
+
+    .pedido-detalle__item {
+        flex-wrap: wrap;
+    }
+
+    .pedido-detalle__item-subtotal {
+        width: 100%;
+        text-align: right;
+    }
+}
