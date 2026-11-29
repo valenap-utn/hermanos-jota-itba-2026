@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
-import { Link, Navigate } from "react-router-dom";
+import { Link, Navigate, useSearchParams } from "react-router-dom";
 import { ArrowRight, Package, ShoppingBag } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { obtenerMisPedidos } from "../../services/pedidosService";
 import ErrorState from "../../components/ErrorState/ErrorState";
+import Paginacion from "../../components/Paginacion/Paginacion";
 import {
     contarUnidadesPedido,
     formatearEstado,
@@ -13,9 +14,16 @@ import {
 } from "../../utils/pedidoFormatters";
 import "./MisPedidos.styles.css";
 
+const PEDIDOS_POR_PAGINA = 6;
+
 function MisPedidos() {
     const { usuario, esAdmin } = useAuth();
+    const [searchParams, setSearchParams] = useSearchParams();
+    const paginaParam = Math.max(1, parseInt(searchParams.get("page") || "1", 10) || 1);
+
     const [pedidos, setPedidos] = useState([]);
+    const [totalPaginas, setTotalPaginas] = useState(1);
+    const [totalPedidos, setTotalPedidos] = useState(0);
     const [cargando, setCargando] = useState(true);
     const [error, setError] = useState("");
     const [recarga, setRecarga] = useState(0);
@@ -32,10 +40,18 @@ function MisPedidos() {
                 setCargando(true);
                 setError("");
 
-                const data = await obtenerMisPedidos();
+                const res = await obtenerMisPedidos({
+                    page: paginaParam,
+                    limit: PEDIDOS_POR_PAGINA
+                });
+
+                const lista = Array.isArray(res) ? res : res?.pedidos || [];
+                const meta = res?.meta;
 
                 if (activo) {
-                    setPedidos(data);
+                    setPedidos(lista);
+                    setTotalPaginas(meta?.totalPages || 1);
+                    setTotalPedidos(meta?.total ?? lista.length);
                 }
             } catch (err) {
                 if (!activo || err?.sesionExpirada) {
@@ -58,7 +74,18 @@ function MisPedidos() {
         return () => {
             activo = false;
         };
-    }, [esAdmin, recarga]);
+    }, [esAdmin, paginaParam, recarga]);
+
+    const handleCambiarPagina = (nuevaPagina) => {
+        const nuevosParams = new URLSearchParams(searchParams);
+        if (nuevaPagina > 1) {
+            nuevosParams.set("page", String(nuevaPagina));
+        } else {
+            nuevosParams.delete("page");
+        }
+        setSearchParams(nuevosParams);
+        window.scrollTo({ top: 0, behavior: "smooth" });
+    };
 
     if (esAdmin) {
         return <Navigate to="/admin/pedidos" replace />;
@@ -79,6 +106,10 @@ function MisPedidos() {
                         )}
                     </div>
                 </header>
+
+                <div className="visually-hidden" aria-live="polite" aria-atomic="true">
+                    {!cargando && !error && `Se encontraron ${totalPedidos} pedidos`}
+                </div>
 
                 {cargando ? (
                     <div className="pedidos-estado-centrado" role="status" aria-live="polite">
@@ -119,82 +150,91 @@ function MisPedidos() {
                         </Link>
                     </div>
                 ) : (
-                    <div className="pedidos-lista" aria-label="Listado de pedidos propios">
-                        {pedidos.map((pedido) => {
-                            const items = Array.isArray(pedido.items) ? pedido.items : [];
-                            const totalUnidades = contarUnidadesPedido(items);
-                            const fechaFormateada = formatearFecha(pedido.createdAt);
+                    <>
+                        <div className="pedidos-lista" aria-label="Listado de pedidos propios">
+                            {pedidos.map((pedido) => {
+                                const items = Array.isArray(pedido.items) ? pedido.items : [];
+                                const totalUnidades = contarUnidadesPedido(items);
+                                const fechaFormateada = formatearFecha(pedido.createdAt);
 
-                            return (
-                                <article
-                                    key={pedido._id}
-                                    className="pedido-card"
-                                    aria-labelledby={`pedido-titulo-${pedido._id}`}
-                                >
-                                    <div className="pedido-card__header">
-                                        <div>
-                                            <h2
-                                                id={`pedido-titulo-${pedido._id}`}
-                                                className="pedido-card__codigo"
-                                            >
-                                                Pedido #{pedido._id}
-                                            </h2>
-                                            {fechaFormateada && (
-                                                <p className="texto-secundario-leyenda pedido-card__fecha">
-                                                    {fechaFormateada}
-                                                </p>
-                                            )}
-                                        </div>
-
-                                        <span
-                                            className={`pedido-estado ${obtenerClaseEstado(pedido.estado)}`}
-                                        >
-                                            {formatearEstado(pedido.estado)}
-                                        </span>
-                                    </div>
-
-                                    {items.length > 0 && (
-                                        <ul className="pedido-card__items">
-                                            {items.map((item, indice) => (
-                                                <li
-                                                    key={`${item.producto || item.nombre}-${indice}`}
-                                                    className="pedido-card__item"
+                                return (
+                                    <article
+                                        key={pedido._id}
+                                        className="pedido-card"
+                                        aria-labelledby={`pedido-titulo-${pedido._id}`}
+                                    >
+                                        <div className="pedido-card__header">
+                                            <div>
+                                                <h2
+                                                    id={`pedido-titulo-${pedido._id}`}
+                                                    className="pedido-card__codigo"
                                                 >
-                                                    <span className="pedido-card__item-nombre">
-                                                        {item.cantidad} × {item.nombre}
-                                                    </span>
-                                                    <span className="pedido-card__item-subtotal">
-                                                        {formatearMoneda(item.subtotal)}
-                                                    </span>
-                                                </li>
-                                            ))}
-                                        </ul>
-                                    )}
+                                                    Pedido #{pedido._id}
+                                                </h2>
+                                                {fechaFormateada && (
+                                                    <p className="texto-secundario-leyenda pedido-card__fecha">
+                                                        {fechaFormateada}
+                                                    </p>
+                                                )}
+                                            </div>
 
-                                    <div className="pedido-card__footer">
-                                        <div className="pedido-card__resumen">
-                                            <span className="texto-secundario-leyenda pedido-card__unidades">
-                                                {totalUnidades}{" "}
-                                                {totalUnidades === 1 ? "unidad" : "unidades"}
+                                            <span
+                                                className={`pedido-estado ${obtenerClaseEstado(pedido.estado)}`}
+                                            >
+                                                {formatearEstado(pedido.estado)}
                                             </span>
-                                            <strong className="pedido-card__total">
-                                                {formatearMoneda(pedido.total)}
-                                            </strong>
                                         </div>
 
-                                        <Link
-                                            to={`/mis-pedidos/${pedido._id}`}
-                                            state={{ volverA: "/mis-pedidos" }}
-                                            className="texto-titulo-cta pedido-card__link"
-                                        >
-                                            Ver detalle
-                                            <ArrowRight size={15} aria-hidden="true" />
-                                        </Link>
-                                    </div>
-                                </article>
-                            );
-                        })}
-                    </div>
+                                        {items.length > 0 && (
+                                            <ul className="pedido-card__items">
+                                                {items.map((item, indice) => (
+                                                    <li
+                                                        key={`${item.producto || item.nombre}-${indice}`}
+                                                        className="pedido-card__item"
+                                                    >
+                                                        <span className="pedido-card__item-nombre">
+                                                            {item.cantidad} × {item.nombre}
+                                                        </span>
+                                                        <span className="pedido-card__item-subtotal">
+                                                            {formatearMoneda(item.subtotal)}
+                                                        </span>
+                                                    </li>
+                                                ))}
+                                            </ul>
+                                        )}
+
+                                        <div className="pedido-card__footer">
+                                            <div className="pedido-card__resumen">
+                                                <span className="texto-secundario-leyenda pedido-card__unidades">
+                                                    {totalUnidades}{" "}
+                                                    {totalUnidades === 1 ? "unidad" : "unidades"}
+                                                </span>
+                                                <strong className="pedido-card__total">
+                                                    {formatearMoneda(pedido.total)}
+                                                </strong>
+                                            </div>
+
+                                            <Link
+                                                to={`/mis-pedidos/${pedido._id}`}
+                                                state={{ volverA: "/mis-pedidos" }}
+                                                className="texto-titulo-cta pedido-card__link"
+                                            >
+                                                Ver detalle
+                                                <ArrowRight size={15} aria-hidden="true" />
+                                            </Link>
+                                        </div>
+                                    </article>
+                                );
+                            })}
+                        </div>
+
+                        <Paginacion
+                            paginaActual={paginaParam}
+                            totalPaginas={totalPaginas}
+                            onCambiarPagina={handleCambiarPagina}
+                            ariaLabel="Paginación de mis pedidos"
+                        />
+                    </>
                 )}
             </div>
         </section>

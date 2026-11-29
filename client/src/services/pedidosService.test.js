@@ -82,7 +82,24 @@ describe("pedidosService", () => {
     });
 
     describe("obtenerMisPedidos", () => {
-        test("llama a GET /pedidos y retorna la lista de pedidos propios", async () => {
+        test("llama a GET /pedidos con query params de paginación y retorna pedidos y meta", async () => {
+            const meta = { total: 8, page: 2, limit: 6, totalPages: 2 };
+            apiFetch.mockResolvedValue({
+                status: "success",
+                data: [pedidoCreado],
+                meta
+            });
+
+            const resultado = await obtenerMisPedidos({ page: 2, limit: 6 });
+
+            expect(apiFetch).toHaveBeenCalledWith("/pedidos?page=2&limit=6");
+            expect(resultado).toEqual({
+                pedidos: [pedidoCreado],
+                meta
+            });
+        });
+
+        test("funciona sin parámetros devolviendo meta null", async () => {
             apiFetch.mockResolvedValue({
                 status: "success",
                 data: [pedidoCreado]
@@ -91,21 +108,47 @@ describe("pedidosService", () => {
             const resultado = await obtenerMisPedidos();
 
             expect(apiFetch).toHaveBeenCalledWith("/pedidos");
-            expect(resultado).toEqual([pedidoCreado]);
+            expect(resultado).toEqual({
+                pedidos: [pedidoCreado],
+                meta: null
+            });
         });
     });
 
     describe("obtenerTodosLosPedidos", () => {
-        test("llama a GET /pedidos/admin y retorna la lista global de pedidos", async () => {
+        test("envía filtros y paginación a GET /pedidos/admin y retorna pedidos y meta", async () => {
+            const meta = { total: 4, page: 1, limit: 6, totalPages: 1, montoTotal: 960000 };
             apiFetch.mockResolvedValue({
                 status: "success",
-                data: [pedidoCreado]
+                data: [pedidoCreado],
+                meta
             });
 
-            const resultado = await obtenerTodosLosPedidos();
+            const resultado = await obtenerTodosLosPedidos({
+                estado: "confirmado",
+                busqueda: "maria",
+                page: 1,
+                limit: 6
+            });
 
-            expect(apiFetch).toHaveBeenCalledWith("/pedidos/admin");
-            expect(resultado).toEqual([pedidoCreado]);
+            expect(apiFetch).toHaveBeenCalledWith(
+                "/pedidos/admin?estado=confirmado&busqueda=maria&page=1&limit=6"
+            );
+            expect(resultado).toEqual({
+                pedidos: [pedidoCreado],
+                meta
+            });
+        });
+
+        test("omite estado cuando es 'todos'", async () => {
+            apiFetch.mockResolvedValue({
+                status: "success",
+                data: []
+            });
+
+            await obtenerTodosLosPedidos({ estado: "todos", page: 1, limit: 6 });
+
+            expect(apiFetch).toHaveBeenCalledWith("/pedidos/admin?page=1&limit=6");
         });
     });
 
