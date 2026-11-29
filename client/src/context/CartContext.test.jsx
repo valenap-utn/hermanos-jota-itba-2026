@@ -462,6 +462,57 @@ describe("CartContext", () => {
             expect(result.current.carrito[0].precio).toBe(180000);
             expect(result.current.totalGeneral).toBe(180000);
         });
+
+        test("refrescarCatalogo actualiza el stock en segundo plano sin activar cargando", async () => {
+            const {result} = await renderizarCarritoHidratado();
+
+            act(() => {
+                result.current.agregarAlCarrito(sillaCordoba, 2);
+            });
+            expect(result.current.carrito[0].stock).toBe(3);
+
+            const pendiente = promesaPendiente();
+            obtenerProductos.mockReturnValueOnce(pendiente.promesa);
+
+            let promesaRefresco;
+            act(() => {
+                promesaRefresco = result.current.refrescarCatalogo();
+            });
+
+            expect(result.current.cargando).toBe(false);
+            expect(result.current.error).toBeNull();
+
+            await act(async () => {
+                pendiente.resolver({
+                    productos: [{...sillaCordoba, stock: 1}, mesaPampa]
+                });
+                const ok = await promesaRefresco;
+                expect(ok).toBe(true);
+            });
+
+            expect(result.current.cargando).toBe(false);
+            expect(result.current.carrito[0].stock).toBe(1);
+            expect(obtenerProductos).toHaveBeenCalledTimes(2);
+        });
+
+        test("refrescarCatalogo tolera fallos de red sin romper el estado ni setear error global", async () => {
+            const {result} = await renderizarCarritoHidratado();
+
+            act(() => {
+                result.current.agregarAlCarrito(sillaCordoba, 1);
+            });
+
+            obtenerProductos.mockRejectedValueOnce(new Error("Network error"));
+
+            await act(async () => {
+                const ok = await result.current.refrescarCatalogo();
+                expect(ok).toBe(false);
+            });
+
+            expect(result.current.cargando).toBe(false);
+            expect(result.current.error).toBeNull();
+            expect(result.current.carrito).toHaveLength(1);
+        });
     });
 
     describe("Cálculo de totales", () => {
