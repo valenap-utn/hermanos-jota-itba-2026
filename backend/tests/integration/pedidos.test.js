@@ -314,6 +314,122 @@ describe('Pedidos API (/api/pedidos)', () => {
       });
     });
 
+    it('soporta paginación opcional con page y limit/size en GET /api/pedidos', async () => {
+      const { token } = await registrarYLoguear({ email: 'paginado@example.com' });
+      const producto = await crearProductoDB({ precio: 10000, stock: 20 });
+
+      for (let i = 0; i < 3; i += 1) {
+        await request(app)
+          .post('/api/pedidos')
+          .set('Authorization', `Bearer ${token}`)
+          .send({ items: [{ id: producto._id.toString(), cantidad: 1 }] });
+      }
+
+      const resPag1 = await request(app)
+        .get('/api/pedidos?page=1&limit=2')
+        .set('Authorization', `Bearer ${token}`);
+
+      expect(resPag1.status).toBe(200);
+      expect(resPag1.body.data).toHaveLength(2);
+      expect(resPag1.body.meta).toEqual({
+        total: 3,
+        page: 1,
+        limit: 2,
+        totalPages: 2,
+      });
+
+      const resPag2 = await request(app)
+        .get('/api/pedidos?page=2&size=2')
+        .set('Authorization', `Bearer ${token}`);
+
+      expect(resPag2.status).toBe(200);
+      expect(resPag2.body.data).toHaveLength(1);
+      expect(resPag2.body.meta).toEqual({
+        total: 3,
+        page: 2,
+        limit: 2,
+        totalPages: 2,
+      });
+    });
+
+    it('soporta paginación, búsqueda por cliente/id, filtro de estado y montoTotal en GET /api/pedidos/admin', async () => {
+      const { token: tokenMaria } = await registrarYLoguear({
+        nombre: 'María López',
+        email: 'maria@example.com',
+      });
+      const { token: tokenCarlos } = await registrarYLoguear({
+        nombre: 'Carlos Pérez',
+        email: 'carlos@example.com',
+      });
+      const { token: tokenAdmin, usuario: adminUser } = await registrarYLoguear({
+        nombre: 'Admin Paginado',
+        email: 'admin-pag@example.com',
+      });
+      await User.findByIdAndUpdate(adminUser._id, { rol: ROL.ADMIN });
+
+      const producto = await crearProductoDB({ precio: 15000, stock: 20 });
+
+      const p1 = await request(app)
+        .post('/api/pedidos')
+        .set('Authorization', `Bearer ${tokenMaria}`)
+        .send({ items: [{ id: producto._id.toString(), cantidad: 1 }] });
+      await request(app)
+        .post('/api/pedidos')
+        .set('Authorization', `Bearer ${tokenMaria}`)
+        .send({ items: [{ id: producto._id.toString(), cantidad: 2 }] });
+      const p3 = await request(app)
+        .post('/api/pedidos')
+        .set('Authorization', `Bearer ${tokenCarlos}`)
+        .send({ items: [{ id: producto._id.toString(), cantidad: 1 }] });
+
+      await Order.findByIdAndUpdate(p3.body.data._id, { estado: 'enviado' });
+
+      const resPaginado = await request(app)
+        .get('/api/pedidos/admin?page=1&limit=2')
+        .set('Authorization', `Bearer ${tokenAdmin}`);
+
+      expect(resPaginado.status).toBe(200);
+      expect(resPaginado.body.data).toHaveLength(2);
+      expect(resPaginado.body.meta).toEqual({
+        total: 3,
+        page: 1,
+        limit: 2,
+        totalPages: 2,
+        montoTotal: 60000,
+      });
+
+      const resBusqueda = await request(app)
+        .get('/api/pedidos/admin?busqueda=maria&page=1&limit=1')
+        .set('Authorization', `Bearer ${tokenAdmin}`);
+
+      expect(resBusqueda.status).toBe(200);
+      expect(resBusqueda.body.data).toHaveLength(1);
+      expect(resBusqueda.body.meta).toEqual({
+        total: 2,
+        page: 1,
+        limit: 1,
+        totalPages: 2,
+        montoTotal: 45000,
+      });
+
+      const resEstado = await request(app)
+        .get('/api/pedidos/admin?estado=enviado&page=1&limit=6')
+        .set('Authorization', `Bearer ${tokenAdmin}`);
+
+      expect(resEstado.status).toBe(200);
+      expect(resEstado.body.data).toHaveLength(1);
+      expect(resEstado.body.data[0]._id).toBe(p3.body.data._id);
+      expect(resEstado.body.meta.montoTotal).toBe(15000);
+
+      const resPorId = await request(app)
+        .get(`/api/pedidos/admin?busqueda=${p1.body.data._id}&page=1&limit=6`)
+        .set('Authorization', `Bearer ${tokenAdmin}`);
+
+      expect(resPorId.status).toBe(200);
+      expect(resPorId.body.data).toHaveLength(1);
+      expect(resPorId.body.data[0]._id).toBe(p1.body.data._id);
+    });
+
     it('responde 404 en GET /api/pedidos/:id cuando el pedido no existe', async () => {
       const { token } = await registrarYLoguear();
       const idInexistente = new mongoose.Types.ObjectId().toString();

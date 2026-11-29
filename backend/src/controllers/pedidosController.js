@@ -1,13 +1,35 @@
 const createError = require('http-errors');
+const mongoose = require('mongoose');
 const Order = require('../models/Order');
 const Product = require('../models/Product');
-const { ROL } = require('../models/User');
+const { User, ROL } = require('../models/User');
 const asyncHandler = require('../utils/asyncHandler');
+const crearRegexInsensible = require('../utils/crearRegexInsensible');
 const redondearMoneda = require('../utils/redondearMoneda');
 const successResponse = require('../utils/successResponse');
 
 const OBJECT_ID_REGEX = /^[0-9a-fA-F]{24}$/;
+const HEX_PARCIAL_REGEX = /^[0-9a-fA-F]{4,24}$/;
 const MAX_ITEMS_POR_PEDIDO = 50;
+const LIMITE_DEFAULT_PEDIDOS = 6;
+const LIMITE_MAX_PEDIDOS = 50;
+
+const obtenerParametrosPaginacion = (query = {}) => {
+  const { page, limit, size } = query;
+  const rawLimit = limit !== undefined ? limit : size;
+
+  if (page === undefined && rawLimit === undefined) {
+    return null;
+  }
+
+  const numPage = Math.max(1, parseInt(page, 10) || 1);
+  const numLimit = Math.min(
+    LIMITE_MAX_PEDIDOS,
+    Math.max(1, parseInt(rawLimit, 10) || LIMITE_DEFAULT_PEDIDOS)
+  );
+
+  return { numPage, numLimit };
+};
 
 const obtenerUsuarioIdValido = (req) => {
   const usuarioId = req.usuario?._id;
@@ -192,19 +214,137 @@ const crearPedido = asyncHandler(async (req, res) => {
   }
 });
 
-// Devuelve los pedidos del usuario autenticado
+// Devuelve los pedidos del usuario autenticado (con paginación opcional)
 const listarPedidosUsuario = asyncHandler(async (req, res) => {
   const usuarioId = obtenerUsuarioIdValido(req);
+  const filtro = { usuario: usuarioId };
+  const paginacion = obtenerParametrosPaginacion(req.query);
 
-  const pedidos = await Order.find({ usuario: usuarioId }).sort({ createdAt: -1 });
+  if (paginacion) {
+    const { numPage, numLimit } = paginacion;
+    const [total, pedidos] = await Promise.all([
+      Order.countDocuments(filtro),
+      Order.find(filtro)
+        .sort({ createdAt: -1, _id: -1 })
+        .skip((numPage - 1) * numLimit)
+        .limit(numLimit)
+    ]);
+
+    return successResponse(res, {
+      data: pedidos,
+      meta: {
+        total,
+        page: numPage,
+        limit: numLimit,
+        totalPages: Math.ceil(total / numLimit) || 1
+      }
+    });
+  }
+
+  const pedidos = await Order.find(filtro).sort({ createdAt: -1, _id: -1 });
   return successResponse(res, { data: pedidos });
 });
 
-// Devuelve todos los pedidos del sistema para administradores
+// Devuelve todos los pedidos del sistema para administradores (con filtros y paginación opcional)
 const listarTodosLosPedidos = asyncHandler(async (req, res) => {
-  const pedidos = await Order.find()
+  const { estado, busqueda, search } = req.query;
+  const paginacion = obtenerParametrosPaginacion(req.query);
+  const filtro = {};
+
+  if (
+    typeof estado === 'string' &&
+    estado.trim() &&
+    estado.trim().toLowerCase() !== 'todos'
+  ) {
+    filtro.estado = estado.trim().toLowerCase();
+  }
+
+  const termino =
+    typeof busqueda === 'string' && busqueda.trim()
+      ? busqueda.trim()
+      : typeof search === 'string' && search.trim()
+        ? search.trim()
+        : '';
+
+  if (termino) {
+    const regex = crearRegexInsensible(termino);
+    const usuariosCoincidentes = regex
+      ? await User.find({
+          $or: [{ nombre: { $regex: regex } }, { email: { $regex: regex } }]
+        }).select('_id')
+      : [];
+
+    const condicionesOr = [];
+    if (usuariosCoincidentes.length > 0) {
+      condicionesOr.push({
+        usuario: { $in: usuariosCoincidentes.map((u) => u._id) }
+      });
+    }
+
+    if (OBJECT_ID_REGEX.test(termino)) {
+      condicionesOr.push({ _id: new mongoose.Types.ObjectId(termino) });
+    } else if (HEX_PARCIAL_REGEX.test(termino)) {
+      condicionesOr.push({
+        $expr: {
+          $regexMatch: {
+            input: { $toString: '$_id' },
+            regex: termino,
+            options: 'i'
+          }
+        }
+      });
+    }
+
+    if (condicionesOr.length === 0) {
+      if (paginacion) {
+        return successResponse(res, {
+          data: [],
+          meta: {
+            total: 0,
+            page: paginacion.numPage,
+            limit: paginacion.numLimit,
+            totalPages: 1,
+            montoTotal: 0
+          }
+        });
+      }
+
+      return successResponse(res, { data: [] });
+    }
+
+    filtro.$or = condicionesOr;
+  }
+
+  if (paginacion) {
+    const { numPage, numLimit } = paginacion;
+    const [total, agregado, pedidos] = await Promise.all([
+      Order.countDocuments(filtro),
+      Order.aggregate([
+        { $match: filtro },
+        { $group: { _id: null, montoTotal: { $sum: '$total' } } }
+      ]),
+      Order.find(filtro)
+        .populate('usuario', 'nombre email rol')
+        .sort({ createdAt: -1, _id: -1 })
+        .skip((numPage - 1) * numLimit)
+        .limit(numLimit)
+    ]);
+
+    return successResponse(res, {
+      data: pedidos,
+      meta: {
+        total,
+        page: numPage,
+        limit: numLimit,
+        totalPages: Math.ceil(total / numLimit) || 1,
+        montoTotal: redondearMoneda(agregado[0]?.montoTotal || 0)
+      }
+    });
+  }
+
+  const pedidos = await Order.find(filtro)
     .populate('usuario', 'nombre email rol')
-    .sort({ createdAt: -1 });
+    .sort({ createdAt: -1, _id: -1 });
 
   return successResponse(res, { data: pedidos });
 });
