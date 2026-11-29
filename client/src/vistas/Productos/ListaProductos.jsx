@@ -9,6 +9,7 @@ import { useCart } from "../../context/CartContext";
 import { useAuth } from "../../context/AuthContext";
 import { useToast } from "../../context/ToastContext";
 import ErrorState from "../../components/ErrorState/ErrorState";
+import Paginacion from "../../components/Paginacion/Paginacion";
 import {
     compararCategoriasEs,
     formatearNombreCategoria
@@ -17,9 +18,7 @@ import {
 import {
     Search,
     PackageOpen,
-    Plus,
-    ChevronLeft,
-    ChevronRight
+    Plus
 } from "lucide-react";
 
 function ListaProductos() {
@@ -330,61 +329,13 @@ function ListaProductos() {
                     </div>
                 )}
 
-                {!cargando && !error && totalPaginas > 1 && (
-                    <nav
-                        className="productos-paginacion mt-5"
-                        aria-label="Paginación del catálogo"
-                    >
-                        <ul className="productos-paginacion__lista">
-                            <li>
-                                <button
-                                    type="button"
-                                    className="productos-paginacion__boton"
-                                    onClick={() => handleCambiarPagina(paginaParam - 1)}
-                                    disabled={paginaParam === 1}
-                                    aria-label="Ir a la página anterior"
-                                >
-                                    <ChevronLeft size={20} aria-hidden="true" />
-                                </button>
-                            </li>
-
-                            {Array.from({ length: totalPaginas }, (_, index) => {
-                                const numeroPagina = index + 1;
-
-                                return (
-                                    <li key={numeroPagina}>
-                                        <button
-                                            type="button"
-                                            className={`productos-paginacion__boton ${
-                                                paginaParam === numeroPagina
-                                                    ? "productos-paginacion__boton--activo"
-                                                    : ""
-                                            }`}
-                                            onClick={() => handleCambiarPagina(numeroPagina)}
-                                            aria-label={`Ir a la página ${numeroPagina}`}
-                                            aria-current={
-                                                paginaParam === numeroPagina ? "page" : undefined
-                                            }
-                                        >
-                                            {numeroPagina}
-                                        </button>
-                                    </li>
-                                );
-                            })}
-
-                            <li>
-                                <button
-                                    type="button"
-                                    className="productos-paginacion__boton"
-                                    onClick={() => handleCambiarPagina(paginaParam + 1)}
-                                    disabled={paginaParam === totalPaginas}
-                                    aria-label="Ir a la página siguiente"
-                                >
-                                    <ChevronRight size={20} aria-hidden="true" />
-                                </button>
-                            </li>
-                        </ul>
-                    </nav>
+                {!cargando && !error && (
+                    <Paginacion
+                        paginaActual={paginaParam}
+                        totalPaginas={totalPaginas}
+                        onCambiarPagina={handleCambiarPagina}
+                        ariaLabel="Paginación del catálogo"
+                    />
                 )}
 
                 {esAdmin && (
