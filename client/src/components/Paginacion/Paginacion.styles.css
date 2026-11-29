@@ -1,0 +1,95 @@
+/* Paginación compartida */
+
+.paginacion {
+    display: flex;
+    justify-content: center;
+}
+
+.paginacion__lista {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.paginacion__boton {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0.5rem;
+
+    border: 1px solid transparent;
+    border-radius: 0;
+
+    background-color: transparent;
+    color: var(--color-primary);
+
+    font-family: var(--font-primary);
+    font-size: 0.9rem;
+    font-weight: 500;
+
+    cursor: pointer;
+
+    transition:
+        background-color 0.2s ease,
+        color 0.2s ease;
+}
+
+/* Página actual */
+
+.paginacion__boton--activo {
+    background-color: var(--color-primary);
+    color: var(--color-white);
+}
+
+/* Flechas sin contenedor visible */
+
+.paginacion__boton:has(svg) {
+    border: none;
+    background-color: transparent;
+    color: var(--color-primary);
+}
+
+/* Hover */
+
+@media (hover: hover) {
+    .paginacion__boton:not(:disabled):not(
+        .paginacion__boton--activo
+    ):hover {
+        color: var(--color-text-titles);
+        background-color: var(--border-soft);
+    }
+
+    .paginacion__boton:has(svg):not(:disabled):hover {
+        background-color: transparent;
+        color: var(--color-text-titles);
+    }
+}
+
+/* Estados deshabilitados */
+
+.paginacion__boton:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+}
+
+/* Accesibilidad */
+
+.paginacion__boton:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .paginacion__boton {
+        transition: none;
+    }
+}

@@ -2,6 +2,7 @@ import {useEffect, useRef, useState} from "react";
 import {Link, useNavigate, useParams} from "react-router-dom";
 import "./DetalleProducto.styles.css";
 import {useCart} from "../../context/CartContext";
+import {useAuth} from "../../context/AuthContext";
 import {useToast} from "../../context/ToastContext";
 import {obtenerProductoPorId, eliminarProducto} from "../../services/productosService";
 import ConfirmModal from "../../components/ConfirmModal/ConfirmModal";
@@ -13,6 +14,7 @@ function DetalleProducto() {
     const {id} = useParams();
     const navigate = useNavigate();
     const {carrito = [], agregarAlCarrito, sincronizarProducto} = useCart();
+    const {esAdmin} = useAuth();
     const {mostrarToast} = useToast();
 
     const [producto, setProducto] = useState(null);
@@ -25,6 +27,13 @@ function DetalleProducto() {
     const [eliminando, setEliminando] = useState(false);
     const [errorEliminar, setErrorEliminar] = useState("");
     const [recarga, setRecarga] = useState(0);
+
+    useEffect(() => {
+        if (!esAdmin) {
+            setModalVisible(false);
+            setErrorEliminar("");
+        }
+    }, [esAdmin]);
 
     useEffect(() => {
         return () => {
@@ -56,9 +65,11 @@ function DetalleProducto() {
             navigate("/productos");
         } catch (err) {
             setModalVisible(false);
-            const msg = err.message || "No se pudo eliminar el producto. Intentá nuevamente.";
-            setErrorEliminar(msg);
-            mostrarToast(msg, "error");
+            if (!err.sesionExpirada) {
+                const msg = err.message || "No se pudo eliminar el producto. Intentá nuevamente.";
+                setErrorEliminar(msg);
+                mostrarToast(msg, "error");
+            }
         } finally {
             setEliminando(false);
         }
@@ -282,33 +293,37 @@ function DetalleProducto() {
                             </span>
                         </div>
 
-                        <div className="detalle-admin-acciones mt-4">
-                            <Link
-                                to={`/admin/editar-producto/${producto._id}`}
-                                className="detalle-btn-editar texto-titulo-cta"
-                            >
-                                <Pencil size={18} aria-hidden="true" />
-                                Editar producto
-                            </Link>
+                        {esAdmin && (
+                            <>
+                                <div className="detalle-admin-acciones mt-4">
+                                    <Link
+                                        to={`/admin/editar-producto/${producto._id}`}
+                                        className="detalle-btn-editar texto-titulo-cta"
+                                    >
+                                        <Pencil size={18} aria-hidden="true" />
+                                        Editar producto
+                                    </Link>
 
-                            <button
-                                type="button"
-                                className="detalle-btn-eliminar texto-titulo-cta"
-                                onClick={() => {
-                                    setErrorEliminar("");
-                                    setModalVisible(true);
-                                }}
-                                disabled={eliminando}
-                            >
-                                <Trash2 size={18} aria-hidden="true" />
-                                Eliminar producto
-                            </button>
-                        </div>
+                                    <button
+                                        type="button"
+                                        className="detalle-btn-eliminar texto-titulo-cta"
+                                        onClick={() => {
+                                            setErrorEliminar("");
+                                            setModalVisible(true);
+                                        }}
+                                        disabled={eliminando}
+                                    >
+                                        <Trash2 size={18} aria-hidden="true" />
+                                        Eliminar producto
+                                    </button>
+                                </div>
 
-                        {errorEliminar && (
-                            <div className="detalle-error-operacion mt-3" role="alert">
-                                <p className="mb-0">{errorEliminar}</p>
-                            </div>
+                                {errorEliminar && (
+                                    <div className="detalle-error-operacion mt-3" role="alert">
+                                        <p className="mb-0">{errorEliminar}</p>
+                                    </div>
+                                )}
+                            </>
                         )}
                     </div>
 
@@ -346,15 +361,17 @@ function DetalleProducto() {
                     </div>
                 </article>
 
-                <ConfirmModal
-                    show={modalVisible}
-                    title="Eliminar producto"
-                    message={`¿Confirmás que querés eliminar "${producto.nombre}"? Esta acción no se puede deshacer.`}
-                    actionLabel="Eliminar definitivamente"
-                    onConfirmar={handleEliminar}
-                    onCancelar={() => setModalVisible(false)}
-                    procesando={eliminando}
-                />
+                {esAdmin && (
+                    <ConfirmModal
+                        show={modalVisible}
+                        title="Eliminar producto"
+                        message={`¿Confirmás que querés eliminar "${producto.nombre}"? Esta acción no se puede deshacer.`}
+                        actionLabel="Eliminar definitivamente"
+                        onConfirmar={handleEliminar}
+                        onCancelar={() => setModalVisible(false)}
+                        procesando={eliminando}
+                    />
+                )}
             </div>
         </section>
     );

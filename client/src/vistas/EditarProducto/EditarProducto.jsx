@@ -93,7 +93,9 @@ function EditarProducto() {
             if (cicloCargaRef.current !== cicloActual) return;
             const msg = err.message || "No se pudo actualizar el producto. Intentá nuevamente.";
             setErrorOperacion(msg);
-            mostrarToast(msg, "error");
+            if (!err.sesionExpirada) {
+                mostrarToast(msg, "error");
+            }
         } finally {
             if (cicloCargaRef.current === cicloActual) {
                 setGuardando(false);
@@ -119,7 +121,9 @@ function EditarProducto() {
             setModalVisible(false);
             const msg = err.message || "No se pudo eliminar el producto. Intentá nuevamente.";
             setErrorOperacion(msg);
-            mostrarToast(msg, "error");
+            if (!err.sesionExpirada) {
+                mostrarToast(msg, "error");
+            }
         } finally {
             if (cicloCargaRef.current === cicloActual) {
                 setEliminando(false);

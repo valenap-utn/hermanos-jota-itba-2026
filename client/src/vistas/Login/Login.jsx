@@ -1,13 +1,17 @@
-import {useNavigate} from "react-router-dom";
+import {useLocation, useNavigate} from "react-router-dom";
 import AuthForm from "../../components/AuthForm/AuthForm";
 import {autenticarUsuario} from "../../services/authService";
 import {useAuth} from "../../context/AuthContext";
 import {useToast} from "../../context/ToastContext";
+import {resolverRutaRetorno} from "../../utils/authRedirect";
 
 function Login() {
+    const location = useLocation();
     const navigate = useNavigate();
     const {iniciarSesion} = useAuth();
     const {mostrarToast} = useToast();
+
+    const destino = resolverRutaRetorno(location.state?.from);
 
     const manejarLogin = async (credenciales) => {
         const {usuario, token} = await autenticarUsuario(credenciales);
@@ -19,7 +23,7 @@ function Login() {
             "success"
         );
 
-        navigate("/", {replace: true});
+        navigate(destino, {replace: true});
     };
 
     return (

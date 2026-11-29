@@ -1,4 +1,15 @@
-function CarritoResumen({ carrito, totalGeneral, onFinalizarCompra }) {
+import { AlertCircle } from "lucide-react";
+
+function CarritoResumen({
+    carrito,
+    totalGeneral,
+    onFinalizarCompra,
+    procesandoCompra = false,
+    deshabilitado = false,
+    errorCompra = null
+}) {
+    const botonDeshabilitado = procesandoCompra || deshabilitado;
+
     return (
         <aside className="carrito-resumen" aria-labelledby="carrito-resumen-titulo">
             <h2
@@ -56,13 +67,40 @@ function CarritoResumen({ carrito, totalGeneral, onFinalizarCompra }) {
                 </strong>
             </div>
 
+            {errorCompra && (
+                <div className="carrito-error-compra" role="alert">
+                    <AlertCircle
+                        size={18}
+                        className="carrito-error-compra__icono"
+                        aria-hidden="true"
+                    />
+                    <span>{errorCompra}</span>
+                </div>
+            )}
+
             <button
                 type="button"
                 className="btn-carrito-comprar texto-titulo-cta"
                 onClick={onFinalizarCompra}
-                aria-label={`Finalizar compra por un total de $${totalGeneral.toLocaleString("es-AR")}`}
+                disabled={botonDeshabilitado}
+                aria-busy={procesandoCompra}
+                aria-label={
+                    procesandoCompra
+                        ? "Procesando compra"
+                        : `Finalizar compra por un total de $${totalGeneral.toLocaleString("es-AR")}`
+                }
             >
-                Finalizar compra
+                {procesandoCompra ? (
+                    <>
+                        <span
+                            className="spinner-border spinner-border-sm me-2"
+                            aria-hidden="true"
+                        />
+                        Procesando compra...
+                    </>
+                ) : (
+                    "Finalizar compra"
+                )}
             </button>
         </aside>
     );
