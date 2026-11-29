@@ -1,5 +1,6 @@
 import {createContext, useCallback, useContext, useEffect, useMemo, useRef, useState} from "react";
 import {obtenerProductos} from "../services/productosService";
+import {useToast} from "./ToastContext";
 
 export const CARRITO_STORAGE_KEY = "hermanosJotaCarrito";
 
@@ -55,7 +56,22 @@ function guardarReferenciasLocales(referencias) {
 }
 
 export function CartProvider({children}) {
-    const [referencias, setReferencias] = useState(() => cargarReferenciasLocales());
+    const {mostrarToast} = useToast();
+
+    const [referencias, setReferenciasState] = useState(() => cargarReferenciasLocales());
+    const referenciasRef = useRef(referencias);
+
+    const setReferencias = useCallback((actualizacion) => {
+        const anteriores = referenciasRef.current;
+
+        const siguientes = typeof actualizacion === "function"
+            ? actualizacion(anteriores)
+            : actualizacion;
+
+        referenciasRef.current = siguientes;
+        setReferenciasState(siguientes);
+    }, []);
+
     const [catalogo, setCatalogo] = useState([]);
     const [cargando, setCargando] = useState(true);
     const [error, setError] = useState(null);
@@ -180,7 +196,44 @@ export function CartProvider({children}) {
         const esProducto = productoOId !== null && typeof productoOId === "object";
         const id = esProducto ? productoOId._id : productoOId;
 
-        if (!esIdValido(id) || !Number.isInteger(cantidad) || cantidad <= 0) return;
+        if (!esIdValido(id) || !Number.isInteger(cantidad) || cantidad <= 0) {
+            return false;
+        }
+
+        const prodCatalogo = catalogo.find((p) => p._id === id);
+
+        const stockDisponible = esProducto && productoOId.stock !== undefined
+            ? productoOId.stock
+            : (prodCatalogo?.stock ?? 0);
+
+        const referenciasActuales = referenciasRef.current;
+
+        const itemExistente = referenciasActuales.find(
+            (item) => item.id === id
+        );
+
+        const cantidadActual = itemExistente?.cantidad ?? 0;
+
+        const nuevaCantidad = Math.min(
+            stockDisponible,
+            cantidadActual + cantidad
+        );
+
+        if (stockDisponible <= 0) {
+            mostrarToast(
+                "Este producto no tiene stock disponible.",
+                "error"
+            );
+            return false;
+        }
+
+        if (nuevaCantidad <= cantidadActual) {
+            mostrarToast(
+                "Ya alcanzaste el stock disponible de este producto.",
+                "error"
+            );
+            return false;
+        }
 
         if (esProducto && productoOId.nombre && productoOId.precio !== undefined) {
             setCatalogo((prev) => {
@@ -189,23 +242,34 @@ export function CartProvider({children}) {
             });
         }
 
-        setReferencias((prev) => {
-            const index = prev.findIndex((item) => item.id === id);
-            const prodCatalogo = catalogo.find((p) => p._id === id);
-            const stockDisponible = (esProducto && productoOId.stock !== undefined) ? productoOId.stock : (prodCatalogo?.stock ?? 0);
-            if (stockDisponible <= 0) return prev;
-
-            if (index !== -1) {
-                return prev.map((item, idx) =>
-                    idx === index
-                        ? {id: item.id, cantidad: Math.min(stockDisponible, item.cantidad + cantidad)}
+        setReferencias((prev) =>
+            itemExistente
+                ? prev.map((item) =>
+                    item.id === id
+                        ? {...item, cantidad: nuevaCantidad}
                         : item
-                );
-            }
+                )
+                : [...prev, {id, cantidad: nuevaCantidad}]
+        );
 
-            return [...prev, {id, cantidad: Math.min(stockDisponible, cantidad)}];
-        });
-    }, [catalogo]);
+        if (nuevaCantidad - cantidadActual < cantidad) {
+            mostrarToast(
+                "Se agregaron únicamente las unidades disponibles.",
+                "info"
+            );
+        } else {
+            const unidadesAgregadas = nuevaCantidad - cantidadActual;
+
+            mostrarToast(
+                unidadesAgregadas === 1
+                    ? "Se agregó 1 unidad al carrito."
+                    : `Se agregaron ${unidadesAgregadas} unidades al carrito.`,
+                "success"
+            );
+        }
+
+        return true;
+    }, [catalogo, mostrarToast, setReferencias]);
 
     const actualizarCantidad = useCallback((id, nuevaCantidad) => {
         if (!esIdValido(id) || !Number.isInteger(nuevaCantidad)) return;
@@ -235,12 +299,22 @@ export function CartProvider({children}) {
     }, [catalogo]);
 
     const eliminarDelCarrito = useCallback((id) => {
-        if (!esIdValido(id)) return;
+        if (!esIdValido(id)) return false;
+
+        const existe = referenciasRef.current.some(
+            (item) => item.id === id
+        );
+
+        if (!existe) return false;
 
         setReferencias((prev) =>
             prev.filter((item) => item.id !== id)
         );
-    }, []);
+
+        mostrarToast("Producto eliminado del carrito.", "info");
+
+        return true;
+    }, [mostrarToast, setReferencias]);
 
     const vaciarCarrito = useCallback(() => {
         setReferencias([]);

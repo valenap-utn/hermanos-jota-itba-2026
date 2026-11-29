@@ -1,7 +1,33 @@
 
 # Mueblería Hermanos Jota
 
-Proyecto de e-commerce desarrollado como parte de la formación Full Stack Developer del ITBA. La aplicación permite explorar un catálogo de muebles, consultar detalles, filtrar productos y gestionar un carrito. También incluye operaciones de administración de productos mediante una API REST y un módulo de autenticación de usuarios Full Stack, con registro, inicio de sesión, persistencia de sesión y cierre de sesión.
+Proyecto de e-commerce desarrollado como parte de la formación Full Stack Developer del ITBA. 
+
+La aplicación permite explorar un catálogo de muebles, consultar detalles, filtrar productos, gestionar un carrito de compras, realizar pedidos y consultar el historial de compras.
+
+Cuenta con un sistema de autenticación y autorización basado en roles, que permite a los administradores gestionar productos, categorías y consultar los pedidos realizados.
+
+El sistema integra un frontend desarrollado en React con una API REST desarrollada en Node.js y Express, utilizando MongoDB para la persistencia de datos y Cloudinary para el almacenamiento de imágenes.
+
+---
+
+## Indice
+
+- [Estructura del repositorio](#estructura-del-repositorio)
+- [Arquitectura del sistema](#arquitectura-del-sistema)
+- [Tecnologías principales](#tecnologías-principales)
+- [Requisitos previos](#requisitos-previos)
+- [Instalación y ejecución local](#instalación-y-ejecución-local)
+- [API REST](#api-rest)
+- [Autenticación del frontend](#autenticación-del-frontend)
+- [Datos iniciales (seed)](#datos-iniciales-seed)
+- [Testing del backend](#testing-del-backend)
+- [Testing del frontend](#testing-del-frontend)
+- [Despliegue](#despliegue)
+- [Seguridad y configuración](#seguridad-y-configuración)
+- [Integrantes](#integrantes)
+
+---
 
 ## Estructura del repositorio
 
@@ -17,6 +43,40 @@ Proyecto de e-commerce desarrollado como parte de la formación Full Stack Devel
 ```
 
 El frontend y el backend se desarrollan en directorios separados. El cliente consume la API HTTP disponible bajo el prefijo `/api`.
+
+## Arquitectura del sistema
+
+El proyecto utiliza una arquitectura cliente-servidor, con separación de responsabilidades entre el frontend, el backend y la persistencia de datos.
+
+El frontend se comunica con el backend mediante una API REST, intercambiando datos en formato JSON y utilizando JWT para autenticar las solicitudes protegidas.
+
+```mermaid
+flowchart TD
+    U[Usuario] --> F[Frontend - React]
+    F <-->|API REST / JSON / JWT| B[Backend - Node.js y Express]
+    B <--> M[(MongoDB)]
+    B <--> C[Cloudinary]
+```
+
+### Frontend
+
+- **Vistas y componentes:** presentación de la interfaz e interacción con el usuario.
+- **Contextos:** gestión global del estado de autenticación y del carrito mediante `AuthContext` y `CartContext`.
+- **Servicios:** comunicación con la API REST mediante `apiClient`.
+- **Esquemas:** validación de formularios mediante Zod.
+- **Rutas protegidas:** control de acceso a las funcionalidades según la autenticación y el rol del usuario.
+
+### Backend
+
+- **Routes:** definición de los endpoints de la API REST.
+- **Middlewares:** autenticación, autorización, subida de archivos y manejo de errores.
+- **Controllers:** procesamiento de solicitudes y lógica de negocio.
+- **Models:** definición de los modelos de datos, validaciones y persistencia mediante Mongoose.
+
+### Servicios externos
+
+- **MongoDB:** persistencia de usuarios, productos, categorías y pedidos.
+- **Cloudinary:** almacenamiento de imágenes de productos.
 
 ## Tecnologías principales
 
@@ -59,6 +119,8 @@ JWT_EXPIRES_IN=1h
 ADMIN_NAME=
 ADMIN_EMAIL=
 ADMIN_PASSWORD=
+DEMO_USER_PASSWORD=
+NODE_ENV=development
 ```
 
 | Variable | Uso |
@@ -74,6 +136,8 @@ ADMIN_PASSWORD=
 | `ADMIN_NAME` | Nombre del administrador que se desea crear mediante el seed. |
 | `ADMIN_EMAIL` | Email del administrador que se desea crear mediante el seed. |
 | `ADMIN_PASSWORD` | Contraseña del administrador que se desea crear mediante el seed. |
+| `DEMO_USER_PASSWORD` | Contraseña utilizada para crear los usuarios de demostración. Requerida únicamente para ejecutar el seed demo. |
+| `NODE_ENV` | Entorno de ejecución de la aplicación (`development` o `production`). |
 
 #### Generación de la clave secreta JWT
 
@@ -140,19 +204,31 @@ npm run build
 
 **URL base local:** `http://localhost:3001/api`
 
-Las rutas de productos están definidas en `backend/src/routes/productosRoutes.js` y las rutas de autenticación en `backend/src/routes/authRoutes.js`.
+Las rutas de la API se encuentran organizadas por funcionalidad en el directorio `backend/src/routes/`.
 
-| Método | Ruta | Descripción |
-| --- | --- | --- |
-| `GET` | `/api/healthcheck` | Comprobar disponibilidad del servicio. |
-| `POST` | `/api/auth/register` | Registrar un usuario con rol CLIENTE. |
-| `POST` | `/api/auth/login` | Autenticar un usuario y obtener un JWT. |
-| `GET` | `/api/auth/me` | Obtener los datos del usuario autenticado. Requiere JWT. |
-| `GET` | `/api/productos` | Listar productos, con filtros y paginación opcional. |
-| `GET` | `/api/productos/:id` | Obtener un producto por su identificador MongoDB. |
-| `POST` | `/api/productos` | Crear un producto. |
-| `PUT` | `/api/productos/:id` | Modificar un producto existente. |
-| `DELETE` | `/api/productos/:id` | Eliminar un producto existente. |
+| Método | Ruta | Descripción | Acceso |
+| --- | --- | --- | --- |
+| `GET` | `/api/healthcheck` | Comprobar disponibilidad del servicio. | Público |
+| `POST` | `/api/auth/register` | Registrar un usuario con rol CLIENTE. | Público |
+| `POST` | `/api/auth/login` | Autenticar un usuario y obtener un JWT. | Público |
+| `GET` | `/api/auth/me` | Obtener los datos del usuario autenticado. | Autenticado |
+| `GET` | `/api/productos` | Listar productos, con filtros y paginación opcional. | Público |
+| `GET` | `/api/productos/:id` | Obtener un producto por su identificador. | Público |
+| `POST` | `/api/productos` | Crear un producto. | ADMIN |
+| `PUT` | `/api/productos/:id` | Modificar un producto existente. | ADMIN |
+| `DELETE` | `/api/productos/:id` | Eliminar un producto existente. | ADMIN |
+| `GET` | `/api/categorias` | Listar las categorías disponibles. | Público |
+| `POST` | `/api/categorias` | Crear una categoría. | ADMIN |
+| `DELETE` | `/api/categorias/:id` | Eliminar una categoría. | ADMIN |
+| `POST` | `/api/uploads/productos` | Subir una imagen de producto a Cloudinary. | ADMIN |
+| `POST` | `/api/pedidos` | Crear un pedido a partir de los productos seleccionados. | Autenticado |
+| `GET` | `/api/pedidos` | Consultar el historial de pedidos propios. | Autenticado |
+| `GET` | `/api/pedidos/:id` | Consultar el detalle de un pedido. | Propietario o ADMIN |
+| `GET` | `/api/pedidos/admin` | Consultar los pedidos de todos los usuarios. | ADMIN |
+
+Las rutas protegidas requieren enviar un JWT válido mediante el encabezado `Authorization: Bearer <JWT>`.
+
+Las operaciones administrativas requieren adicionalmente que el usuario tenga el rol `ADMIN`.
 
 ### Autenticación de usuarios
 
@@ -167,7 +243,13 @@ El backend implementa autenticación mediante JWT y almacenamiento seguro de con
 
 El registro público no permite crear usuarios con rol `ADMIN`, independientemente del rol enviado en el cuerpo de la solicitud.
 
-La autenticación se encuentra integrada con el frontend. La autorización de las operaciones del catálogo según el rol del usuario queda pendiente de implementación.
+La autenticación y la autorización por roles se encuentran integradas tanto en el frontend como en el backend.
+
+El backend utiliza middlewares para verificar la identidad del usuario mediante JWT y controlar los permisos según su rol.
+
+Las operaciones de creación, modificación y eliminación de productos, la gestión de categorías y la subida de imágenes están reservadas a usuarios con rol `ADMIN`.
+
+Los usuarios autenticados pueden realizar pedidos y consultar sus propias compras. Los administradores pueden consultar los pedidos de todos los usuarios.
 
 #### Registro de usuarios
 
@@ -341,6 +423,7 @@ Ejemplo con `curl` (reemplazar la ruta de la imagen por una existente):
 
 ```bash
 curl -X POST http://localhost:3001/api/productos \
+  -H 'Authorization: Bearer <JWT_ADMIN>' \
   -F 'nombre=Silla de madera' \
   -F 'descripcion=Silla para comedor' \
   -F 'precio=120000' \
@@ -348,6 +431,7 @@ curl -X POST http://localhost:3001/api/productos \
   -F 'categoria=Sillas' \
   -F 'imagen=@./foto.jpg'
 ```
+Reemplazar `<JWT_ADMIN>` por el token obtenido al iniciar sesión con un usuario de rol `ADMIN`.
 
 La API valida que `imagenUrl`, si se envía, corresponda al Cloudinary configurado para el proyecto o a una ruta local bajo `/assets/`. La creación está limitada por `MAX_PRODUCTOS`.
 
@@ -359,6 +443,8 @@ PUT /api/productos/:id
 
 Admite `multipart/form-data`, incluyendo un archivo nuevo en el campo `imagen`, o campos de actualización en el cuerpo de la solicitud. Si se envía `imagenUrl`, también se valida su origen.
 
+Esta operación requiere autenticación mediante JWT y rol `ADMIN`.
+
 ### Eliminar un producto
 
 ```http
@@ -367,9 +453,28 @@ DELETE /api/productos/:id
 
 Elimina el producto identificado por `:id`. Verificar el identificador antes de ejecutar la operación.
 
+Esta operación requiere autenticación mediante JWT y rol `ADMIN`.
+
 ### Categorías y subida de imágenes
 
 El backend también expone rutas bajo `/api/categorias` y `/api/uploads`. Las operaciones de productos integran la resolución de categorías y la subida de imágenes, por lo que el formulario de creación puede utilizar una sola solicitud a `POST /api/productos`.
+
+### Gestión de pedidos
+
+El sistema permite finalizar una compra desde el carrito mediante el endpoint `POST /api/pedidos`.
+
+El backend se encarga de:
+
+- Validar la autenticación del usuario.
+- Verificar la existencia de los productos.
+- Validar las cantidades solicitadas y el stock disponible.
+- Calcular los precios, subtotales y total del pedido en el servidor.
+- Descontar el stock de los productos.
+- Persistir el pedido en MongoDB.
+- Intentar revertir los descuentos de stock realizados si ocurre un error durante la creación del pedido.
+
+Los usuarios autenticados pueden consultar su historial de pedidos y acceder al detalle de sus compras. Los administradores pueden consultar los pedidos de todos los usuarios.
+
 
 ## Autenticación del frontend
 
@@ -443,7 +548,7 @@ El registro no inicia sesión automáticamente.
 3. Se envía la solicitud a `POST /api/auth/login`.
 4. El backend devuelve el JWT y los datos públicos del usuario.
 5. `AuthContext` actualiza el estado global y almacena el token.
-6. Se muestra una notificación de bienvenida y se redirige al usuario al inicio.
+6. Se muestra una notificación de bienvenida y se redirige al usuario a la ruta solicitada previamente, si corresponde. En caso contrario, se redirige al inicio.
 
 El menú de cuenta del encabezado se actualiza automáticamente según el estado de autenticación.
 
@@ -483,6 +588,43 @@ El cierre de sesión realiza las siguientes operaciones:
 6. Redirige al usuario al inicio.
 
 Si falla la eliminación del token, la interfaz informa que la sesión podría recuperarse al recargar la página y permite reintentar el cierre.
+
+### Rutas protegidas y autorización
+
+El frontend utiliza el componente `ProtectedRoute` para controlar el acceso a las vistas que requieren autenticación o un rol específico.
+
+| Ruta | Acceso |
+| --- | --- |
+| `/perfil` | Autenticado |
+| `/mis-pedidos` | Autenticado |
+| `/mis-pedidos/:id` | Autenticado |
+| `/admin/pedidos` | ADMIN |
+| `/admin/crear-producto` | ADMIN |
+| `/admin/editar-producto/:id` | ADMIN |
+
+El componente contempla las siguientes situaciones:
+
+- Si se está recuperando la sesión, muestra un indicador de carga.
+- Si el usuario no está autenticado, lo redirige a `/login`.
+- Si el usuario inicia sesión correctamente, puede regresar a la ruta solicitada originalmente.
+- Si el usuario no cuenta con el rol requerido, muestra una pantalla de acceso restringido.
+- Si ocurre un error al recuperar la sesión, permite reintentar la operación.
+
+La protección de rutas del frontend complementa los controles de autenticación y autorización implementados en el backend.
+
+### Manejo centralizado de solicitudes HTTP
+
+El módulo `apiClient` centraliza la comunicación con la API REST mediante la función `apiFetch`.
+
+Sus principales responsabilidades son:
+
+- Incorporar automáticamente el JWT mediante el encabezado `Authorization: Bearer <JWT>`, cuando corresponde.
+- Serializar los cuerpos de las solicitudes JSON.
+- Procesar las respuestas y errores del backend.
+- Detectar respuestas HTTP `401 Unauthorized` en solicitudes autenticadas.
+- Notificar al contexto de autenticación cuando una sesión deja de ser válida.
+
+Ante una sesión expirada, el frontend actualiza el estado de autenticación e informa al usuario que debe iniciar sesión nuevamente.
 
 ## Datos iniciales (seed)
 
@@ -537,6 +679,46 @@ Una vez creado el administrador, puede autenticarse mediante `POST /api/auth/log
 
 **Importante:** verificar la variable `MONGODB_URI` antes de ejecutar cualquier seed, ya que determina la base de datos sobre la que se realizará la operación.
 
+### Usuarios y pedidos de demostración
+
+El proyecto dispone de un seed de demostración para facilitar las pruebas de los flujos de compra, historial de pedidos y administración.
+
+Antes de ejecutarlo, es necesario contar con productos cargados en la base de datos y configurar la siguiente variable en `backend/.env`:
+
+```dotenv
+DEMO_USER_PASSWORD=
+```
+
+La contraseña debe tener un mínimo de 8 caracteres y un máximo de 72 bytes.
+
+Desde `backend/`, ejecutar:
+
+```bash
+npm run seed:demo
+```
+
+El script genera tres usuarios con rol `CLIENTE` y 13 pedidos de ejemplo distribuidos entre ellos.
+
+| Usuario | Email |
+| --- | --- |
+| Sofía Navarro | `sofia.demo@example.com` |
+| Lucas Fernández | `lucas.demo@example.com` |
+| Martina Quiroga | `martina.demo@example.com` |
+
+Los usuarios nuevos se crean utilizando la contraseña configurada en `DEMO_USER_PASSWORD`.
+
+Los pedidos incluyen diferentes fechas, productos, cantidades y estados, lo que permite probar la visualización, los filtros, la paginación y los controles de acceso.
+
+Para reinicializar los pedidos de los usuarios de demostración:
+
+```bash
+npm run seed:demo:reset
+```
+
+**Atención:** el modo reset elimina los pedidos existentes de los usuarios de demostración antes de generar los nuevos.
+
+Por seguridad, el seed demo está bloqueado por defecto en entornos de producción.
+
 ## Testing del backend
 
 El backend utiliza Jest como framework de testing, Supertest para realizar solicitudes HTTP sobre la aplicación Express y MongoDB Memory Server para las pruebas que requieren persistencia.
@@ -552,16 +734,26 @@ backend/
     │   ├── testDb.js
     │   └── userFactory.js
     ├── unit/
-    │   ├── user.test.js
-    │   └── jwt.test.js
+    │   ├── authMiddleware.test.js
+    │   ├── db.test.js
+    │   ├── jwt.test.js
+    │   ├── order.test.js
+    │   ├── product.test.js
+    │   ├── productosController.test.js
+    │   └── user.test.js
     └── integration/
         ├── auth.test.js
-        └── seedAdmin.test.js
+        ├── pedidos.test.js
+        ├── rutasProtegidas.test.js
+        ├── seedAdmin.test.js
+        └── seedDemo.test.js
 ```
 
-- **Pruebas unitarias:** verifican las validaciones del modelo de usuario y la configuración JWT.
-- **Pruebas de integración:** verifican los endpoints de registro, login y usuario autenticado, incluyendo respuestas de error y validaciones de seguridad.
-- **Pruebas del seed:** verifican la creación del administrador, el almacenamiento de contraseñas, la idempotencia y la integración con el login.
+El backend cuenta con 12 archivos de pruebas automatizadas, distribuidos en 7 suites unitarias y 5 suites de integración.
+
+- **Pruebas unitarias:** verifican los modelos de usuarios, productos y pedidos, la configuración JWT, la conexión a la base de datos, los middlewares de autenticación y el controlador de productos.
+- **Pruebas de integración:** verifican los endpoints de autenticación, los controles de acceso a rutas protegidas y la gestión de pedidos.
+- **Pruebas de los seeds:** verifican la creación del administrador y la generación de usuarios y pedidos de demostración.
 
 ### Ejecutar las pruebas
 
@@ -626,34 +818,65 @@ client/src/
 ├── components/
 │   ├── AuthForm/
 │   │   └── AuthForm.test.jsx
-│   └── MenuCuenta/
-│       └── MenuCuenta.test.jsx
+│   ├── ContactForm/
+│   │   └── ContactForm.test.jsx
+│   ├── MenuCuenta/
+│   │   └── MenuCuenta.test.jsx
+│   ├── Paginacion/
+│   │   └── Paginacion.test.jsx
+│   ├── ProductoForm/
+│   │   └── ProductoForm.test.jsx
+│   └── ProtectedRoute/
+│       └── ProtectedRoute.test.jsx
 ├── context/
-│   └── AuthContext.test.jsx
+│   ├── AuthContext.test.jsx
+│   └── CartContext.test.jsx
 ├── schemas/
-│   └── authSchema.test.js
+│   ├── authSchema.test.js
+│   └── __tests__/
+│       └── productoSchema.test.js
 ├── services/
-│   └── authService.test.js
+│   ├── apiClient.test.js
+│   ├── authService.test.js
+│   └── pedidosService.test.js
 ├── utils/
 │   └── authStorage.test.js
 └── vistas/
+    ├── AdminPedidos/
+    │   └── AdminPedidos.test.jsx
+    ├── Carrito/
+    │   └── Carrito.test.jsx
+    ├── DetalleProducto/
+    │   └── DetalleProducto.test.jsx
     ├── Login/
     │   └── Login.test.jsx
+    ├── MisPedidos/
+    │   ├── DetallePedido.test.jsx
+    │   └── MisPedidos.test.jsx
+    ├── Perfil/
+    │   └── Perfil.test.jsx
+    ├── Productos/
+    │   └── ListaProductos.test.jsx
     └── Registro/
         └── Registro.test.jsx
 ```
 
-Las pruebas del módulo de autenticación verifican:
+Las pruebas automatizadas del frontend abarcan las siguientes funcionalidades:
 
 - Validación de formularios de registro e inicio de sesión.
 - Comunicación con los servicios de autenticación.
-- Actualización y propagación del estado global.
-- Persistencia y recuperación de sesión.
-- Eliminación de tokens inválidos o expirados.
-- Cierre de sesión.
+- Persistencia, recuperación y cierre de sesión.
 - Manejo de errores de conexión y almacenamiento.
-- Protección frente a condiciones de carrera.
-- Comportamiento del menú de cuenta.
+- Protección de rutas y autorización por roles.
+- Manejo centralizado de solicitudes HTTP y respuestas 401.
+- Visualización, búsqueda y paginación de productos.
+- Visualización del detalle de productos.
+- Formularios de productos y contacto.
+- Gestión del estado global del carrito.
+- Finalización de compra y manejo de errores de pedido.
+- Consulta del historial y detalle de pedidos.
+- Visualización del perfil del usuario.
+- Administración de pedidos.
 - Notificaciones y redirecciones.
 
 ### Ejecutar las pruebas
@@ -711,22 +934,58 @@ Las pruebas de componentes simulan las funciones de navegación de React Router 
 
 ## Despliegue
 
-El repositorio contiene un script raíz de compilación que instala las dependencias de `/backend` y `/client` y construye el frontend. Además, Express está configurado para servir los archivos generados en `client/build` y resolver las rutas del frontend.
+La aplicación se encuentra distribuida en diferentes servicios en la nube, separando el frontend, el backend, la persistencia de datos y el almacenamiento de imágenes.
 
-La configuración final de hosting debe comprobarse en el proveedor de despliegue; la presencia de scripts no confirma que una versión específica esté publicada.
+### Infraestructura
+
+| Componente | Plataforma |
+| --- | --- |
+| Frontend | Vercel |
+| Backend | Render |
+| Base de datos | MongoDB Atlas |
+| Almacenamiento de imágenes | Cloudinary |
+
+### URLs públicas
 
 | Servicio | URL pública |
 | --- | --- |
-| Frontend | **https://hermanos-jota-itba-2026.vercel.app/** |
-| Backend / API | **https://hermanos-jota-itba-2026.onrender.com/api** |
+| Frontend | https://hermanos-jota-itba-2026.vercel.app/ |
+| Backend / API | https://hermanos-jota-itba-2026.onrender.com/api |
+| Health Check | https://hermanos-jota-itba-2026.onrender.com/api/healthcheck |
 
-Si se utiliza Render, verificar el directorio de trabajo y los comandos de build/inicio, las variables de entorno, la conexión con MongoDB Atlas y el acceso a los endpoints públicos. Si el frontend se despliega en otro origen, comprobar CORS desde esa URL.
+### Configuración del backend en Render
 
-Configurar `JWT_SECRET` y, opcionalmente, `JWT_EXPIRES_IN` en las variables de entorno del servicio backend antes de desplegar la funcionalidad de autenticación.
+La configuración documentada para el despliegue del backend utiliza los siguientes comandos desde la raíz del repositorio:
 
-La clave JWT debe mantenerse estable entre reinicios del servidor. Modificarla invalida los tokens firmados con la clave anterior.
+| Configuración | Valor |
+| --- | --- |
+| Build Command | `npm --prefix backend install` |
+| Start Command | `npm --prefix backend start` |
 
-Antes de dar por finalizada la publicación, probar los endpoints desde la URL pública y confirmar que los cambios persistan en la base de datos configurada. Realizar las pruebas de escritura y eliminación sobre datos de prueba autorizados.
+Las variables de entorno deben configurarse directamente en Render, incluyendo la conexión a MongoDB Atlas, la configuración JWT y las credenciales de Cloudinary.
+
+### Configuración del frontend en Vercel
+
+El frontend se compila para producción y se comunica con el backend mediante la siguiente variable de entorno:
+
+`REACT_APP_API_URL=https://hermanos-jota-itba-2026.onrender.com/api`
+
+### Guía de despliegue
+
+Las instrucciones detalladas para configurar los servicios y las variables de entorno se encuentran en la [Guía de despliegue y variables de entorno](docs/despliegue-variables-entorno.md).
+
+### Publicación de nuevas versiones
+
+Para publicar una nueva versión de la aplicación:
+
+1. Ejecutar las pruebas automatizadas del frontend y backend.
+2. Verificar el funcionamiento de las funcionalidades modificadas.
+3. Integrar los cambios en la rama configurada para producción.
+4. Ejecutar o verificar el despliegue correspondiente en Render y Vercel.
+5. Comprobar el endpoint Health Check del backend.
+6. Verificar el funcionamiento del frontend y su comunicación con la API pública.
+
+Los cambios en las variables de entorno deben configurarse en el proveedor correspondiente y aplicarse mediante un nuevo despliegue cuando sea necesario.
 
 ## Seguridad y configuración
 
@@ -740,11 +999,16 @@ Antes de dar por finalizada la publicación, probar los endpoints desde la URL p
 - Almacenar las contraseñas exclusivamente mediante bcrypt, nunca en texto plano.
 - No permitir la asignación del rol `ADMIN` mediante el registro público.
 - El backend actualmente usa `cors()` sin restricción de origen y no se debe considerar que el límite de catálogo sustituye a la autenticación o autorización.
-- Las rutas de escritura del catálogo todavía no cuentan con autorización por roles. No deben considerarse operaciones administrativas protegidas hasta implementar los controles de acceso correspondientes.
+- Las rutas de escritura del catálogo, la gestión de categorías y la subida de imágenes requieren un JWT válido y el rol `ADMIN`.
 - El frontend almacena únicamente el JWT en `localStorage`, no las contraseñas ni los datos personales del usuario.
 - El almacenamiento de JWT en `localStorage` implica exposición ante posibles vulnerabilidades XSS. Como mejora futura, se puede evaluar una estrategia basada en cookies HttpOnly, Secure y SameSite.
 - El cierre de sesión elimina el token del cliente, pero no revoca el JWT en el servidor. Un token previamente obtenido puede continuar siendo válido hasta su expiración.
-- La sesión se valida contra el backend al recuperar el token almacenado. Actualmente no se implementa renovación automática de tokens, detección inmediata de expiración durante la navegación ni sincronización de sesión entre pestañas.
+- La sesión se valida contra el backend al recuperar el token almacenado.
+- El cliente HTTP centraliza el manejo de respuestas 401 en solicitudes autenticadas, permitiendo detectar sesiones que dejaron de ser válidas.
+- Actualmente no se implementa renovación automática de tokens ni sincronización de sesión entre pestañas.
+- Los usuarios autenticados únicamente pueden consultar sus propios pedidos, salvo los administradores.
+- Los precios, subtotales y totales de los pedidos se calculan en el backend para evitar manipulaciones desde el cliente.
+- El backend valida el stock disponible antes de confirmar la creación de un pedido.
 - El estado de autenticación y el rol disponible en el frontend no sustituyen los controles de autorización que deben aplicarse en el backend.
 
 ## Integrantes

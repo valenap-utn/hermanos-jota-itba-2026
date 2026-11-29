@@ -4,11 +4,11 @@ import "./DetalleProducto.styles.css";
 import {useCart} from "../../context/CartContext";
 import {useAuth} from "../../context/AuthContext";
 import {useToast} from "../../context/ToastContext";
-import {obtenerProductoPorId, eliminarProducto} from "../../services/productosService";
+import {eliminarProducto, obtenerProductoPorId} from "../../services/productosService";
 import ConfirmModal from "../../components/ConfirmModal/ConfirmModal";
 import ErrorState from "../../components/ErrorState/ErrorState";
 import {ArrowLeft, Check, Minus, Pencil, Plus, ShoppingCart, Trash2} from "lucide-react";
-import {PLACEHOLDER_IMAGEN, manejarErrorImagen} from "../../config/imagenes";
+import {manejarErrorImagen, PLACEHOLDER_IMAGEN} from "../../config/imagenes";
 
 function DetalleProducto() {
     const {id} = useParams();
@@ -21,7 +21,8 @@ function DetalleProducto() {
     const [cargando, setCargando] = useState(true);
     const [tipoError, setTipoError] = useState(null); // 'NOT_FOUND' | 'SERVER_ERROR' | null
     const [cantidad, setCantidad] = useState(1);
-    const [agregado, setAgregado] = useState(false);
+    const [cantidadAgregada, setCantidadAgregada] = useState(0);
+    const agregado = cantidadAgregada > 0;
     const timeoutRef = useRef(null);
     const [modalVisible, setModalVisible] = useState(false);
     const [eliminando, setEliminando] = useState(false);
@@ -77,17 +78,26 @@ function DetalleProducto() {
 
     const handleAgregar = (e) => {
         if (!producto || stockDisponible === 0) return;
-        agregarAlCarrito(producto, cantidad);
-        setAgregado(true);
-        setCantidad(1);
+
+        const cantidadAAgregar = Math.min(cantidad, stockDisponible);
+        const resultado = agregarAlCarrito(producto, cantidadAAgregar);
 
         if (e?.detail > 0) {
             e.currentTarget.blur();
         }
 
         if (timeoutRef.current) clearTimeout(timeoutRef.current);
+
+        if (!resultado) {
+            setCantidadAgregada(0);
+            return;
+        }
+
+        setCantidadAgregada(cantidadAAgregar);
+        setCantidad(1);
+
         timeoutRef.current = setTimeout(() => {
-            setAgregado(false);
+            setCantidadAgregada(0);
         }, 1800);
     };
 
@@ -260,10 +270,10 @@ function DetalleProducto() {
                                     sinStockTotal
                                         ? "Sin stock disponible"
                                         : alcanzoMaximoCarrito
-                                        ? "Alcanzaste el stock máximo en tu carrito"
-                                        : agregado
-                                        ? `${cantidad} ${cantidad === 1 ? "unidad" : "unidades"} de ${producto.nombre} añadidas al carrito`
-                                        : `Añadir ${cantidad} ${cantidad === 1 ? "unidad" : "unidades"} de ${producto.nombre} al carrito`
+                                            ? "Alcanzaste el stock máximo en tu carrito"
+                                            : agregado
+                                                ? `${cantidadAgregada} ${cantidadAgregada === 1 ? "unidad añadida" : "unidades añadidas"} de ${producto.nombre} al carrito`
+                                                : `Añadir ${cantidad} ${cantidad === 1 ? "unidad" : "unidades"} de ${producto.nombre} al carrito`
                                 }
                                 onClick={handleAgregar}
                             >
@@ -275,7 +285,7 @@ function DetalleProducto() {
                                     <>
                                         <Check size={18} aria-hidden="true"/>
                                         <span>
-                                            ¡{cantidad} {cantidad === 1 ? "unidad añadida" : "unidades añadidas"}!
+                                            ¡{cantidadAgregada} {cantidadAgregada === 1 ? "unidad añadida" : "unidades añadidas"}!
                                         </span>
                                     </>
                                 ) : (
@@ -288,7 +298,7 @@ function DetalleProducto() {
 
                             <span role="status" className="visually-hidden">
                                 {agregado
-                                    ? `Se ${cantidad === 1 ? "añadió 1 unidad" : `añadieron ${cantidad} unidades`} de ${producto.nombre} al carrito`
+                                    ? `Se ${cantidadAgregada === 1 ? "añadió 1 unidad" : `añadieron ${cantidadAgregada} unidades`} de ${producto.nombre} al carrito`
                                     : ""}
                             </span>
                         </div>
@@ -300,7 +310,7 @@ function DetalleProducto() {
                                         to={`/admin/editar-producto/${producto._id}`}
                                         className="detalle-btn-editar texto-titulo-cta"
                                     >
-                                        <Pencil size={18} aria-hidden="true" />
+                                        <Pencil size={18} aria-hidden="true"/>
                                         Editar producto
                                     </Link>
 
@@ -313,7 +323,7 @@ function DetalleProducto() {
                                         }}
                                         disabled={eliminando}
                                     >
-                                        <Trash2 size={18} aria-hidden="true" />
+                                        <Trash2 size={18} aria-hidden="true"/>
                                         Eliminar producto
                                     </button>
                                 </div>
