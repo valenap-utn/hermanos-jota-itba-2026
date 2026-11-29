@@ -200,7 +200,16 @@ const listarPedidosUsuario = asyncHandler(async (req, res) => {
   return successResponse(res, { data: pedidos });
 });
 
-// Devuelve el detalle de un pedido específico del usuario
+// Devuelve todos los pedidos del sistema para administradores
+const listarTodosLosPedidos = asyncHandler(async (req, res) => {
+  const pedidos = await Order.find()
+    .populate('usuario', 'nombre email rol')
+    .sort({ createdAt: -1 });
+
+  return successResponse(res, { data: pedidos });
+});
+
+// Devuelve el detalle de un pedido específico del usuario o de cualquier usuario para ADMIN
 const obtenerPedidoPorId = asyncHandler(async (req, res) => {
   const usuarioId = obtenerUsuarioIdValido(req);
   const { id } = req.params;
@@ -209,12 +218,17 @@ const obtenerPedidoPorId = asyncHandler(async (req, res) => {
     throw createError.BadRequest(`El id '${id}' no es válido`);
   }
 
-  const pedido = await Order.findById(id).populate('items.producto', 'nombre precio imagenUrl');
+  const pedido = await Order.findById(id)
+    .populate('items.producto', 'nombre precio imagenUrl')
+    .populate('usuario', 'nombre email rol');
+
   if (!pedido) {
     throw createError.NotFound(`No se encontró ningún pedido con id '${id}'.`);
   }
 
-  if (pedido.usuario.toString() !== usuarioId && req.usuario?.rol !== ROL.ADMIN) {
+  const duenoId = String(pedido.usuario?._id || pedido.usuario);
+
+  if (duenoId !== usuarioId && req.usuario?.rol !== ROL.ADMIN) {
     throw createError.Forbidden('No tenés permisos para visualizar este pedido.');
   }
 
@@ -225,5 +239,6 @@ module.exports = {
   MAX_ITEMS_POR_PEDIDO,
   crearPedido,
   listarPedidosUsuario,
+  listarTodosLosPedidos,
   obtenerPedidoPorId
 };

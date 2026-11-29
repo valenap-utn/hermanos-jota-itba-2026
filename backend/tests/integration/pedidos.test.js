@@ -78,6 +78,12 @@ describe('Pedidos API (/api/pedidos)', () => {
 
       expect(res.status).toBe(401);
     });
+
+    it('rechaza GET /api/pedidos/admin sin token con 401', async () => {
+      const res = await request(app).get('/api/pedidos/admin');
+
+      expect(res.status).toBe(401);
+    });
   });
 
   describe('Validaciones de entrada (400)', () => {
@@ -255,6 +261,57 @@ describe('Pedidos API (/api/pedidos)', () => {
         .get(`/api/pedidos/${pedidoId}`)
         .set('Authorization', `Bearer ${tokenAdmin}`);
       expect(resAdmin.status).toBe(200);
+      expect(resAdmin.body.data.usuario).toMatchObject({
+        email: 'dueno@example.com',
+        rol: ROL.CLIENTE,
+      });
+      expect(resAdmin.body.data.usuario.passwordHash).toBeUndefined();
+    });
+
+    it('rechaza GET /api/pedidos/admin para rol CLIENTE (403) y lista todos los pedidos para ADMIN (200)', async () => {
+      const { token: tokenU1 } = await registrarYLoguear({
+        nombre: 'Cliente Uno',
+        email: 'cliente1@example.com',
+      });
+      const { token: tokenU2 } = await registrarYLoguear({
+        nombre: 'Cliente Dos',
+        email: 'cliente2@example.com',
+      });
+      const { token: tokenAdmin, usuario: adminUser } = await registrarYLoguear({
+        nombre: 'Admin Pedidos',
+        email: 'admin-pedidos@example.com',
+      });
+      await User.findByIdAndUpdate(adminUser._id, { rol: ROL.ADMIN });
+
+      const producto = await crearProductoDB({ precio: 20000, stock: 10 });
+
+      await request(app)
+        .post('/api/pedidos')
+        .set('Authorization', `Bearer ${tokenU1}`)
+        .send({ items: [{ id: producto._id.toString(), cantidad: 1 }] });
+
+      await request(app)
+        .post('/api/pedidos')
+        .set('Authorization', `Bearer ${tokenU2}`)
+        .send({ items: [{ id: producto._id.toString(), cantidad: 2 }] });
+
+      const resCliente = await request(app)
+        .get('/api/pedidos/admin')
+        .set('Authorization', `Bearer ${tokenU1}`);
+      expect(resCliente.status).toBe(403);
+
+      const resAdmin = await request(app)
+        .get('/api/pedidos/admin')
+        .set('Authorization', `Bearer ${tokenAdmin}`);
+
+      expect(resAdmin.status).toBe(200);
+      expect(resAdmin.body.status).toBe('success');
+      expect(resAdmin.body.data).toHaveLength(2);
+      const emails = resAdmin.body.data.map((pedido) => pedido.usuario?.email);
+      expect(emails).toEqual(expect.arrayContaining(['cliente1@example.com', 'cliente2@example.com']));
+      resAdmin.body.data.forEach((pedido) => {
+        expect(pedido.usuario.passwordHash).toBeUndefined();
+      });
     });
 
     it('responde 404 en GET /api/pedidos/:id cuando el pedido no existe', async () => {
