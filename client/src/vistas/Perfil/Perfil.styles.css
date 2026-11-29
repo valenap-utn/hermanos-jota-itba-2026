@@ -1,0 +1,245 @@
+/* ================= VISTA MI PERFIL ================= */
+
+.perfil-pagina {
+    padding: 3.5rem 1rem 4.5rem;
+}
+
+.perfil-contenedor {
+    width: 100%;
+    max-width: 680px;
+    margin-inline: auto;
+}
+
+.perfil-encabezado {
+    margin-bottom: 1.75rem;
+}
+
+.perfil-titulo {
+    margin: 0;
+    color: var(--color-text-titles);
+    font-size: clamp(1.75rem, 3.5vw, 2.35rem);
+}
+
+.perfil-panel {
+    background-color: var(--color-surface-light);
+    border: 1px solid var(--border-medium);
+}
+
+/* ----- Zona 1: Identidad ----- */
+
+.perfil-identidad {
+    display: flex;
+    align-items: center;
+    gap: 1.15rem;
+    padding: 1.75rem 2rem;
+    border-bottom: 1px solid var(--border-soft);
+}
+
+.perfil-avatar {
+    width: 52px;
+    height: 52px;
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background-color: var(--color-surface-hover);
+    border: 1px solid var(--border-medium);
+    color: var(--color-primary);
+}
+
+.perfil-identidad__datos {
+    flex: 1;
+    min-width: 0;
+}
+
+.perfil-identidad__nombre {
+    margin: 0 0 0.25rem;
+    color: var(--color-text-titles);
+    font-size: 1.2rem;
+    overflow-wrap: anywhere;
+}
+
+.perfil-identidad__email {
+    margin: 0;
+    color: var(--color-text-secondary);
+    font-size: 0.925rem;
+    overflow-wrap: anywhere;
+}
+
+.perfil-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    flex-shrink: 0;
+    padding: 0.3rem 0.7rem;
+    border: 1px solid var(--border-strong);
+    background-color: var(--color-surface-subtle);
+    color: var(--color-primary);
+    font-size: 0.75rem;
+    font-weight: var(--font-medium);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+}
+
+/* ----- Zona 2: Accesos ----- */
+
+.perfil-lista {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.perfil-lista__item + .perfil-lista__item {
+    border-top: 1px solid var(--border-soft);
+}
+
+.perfil-fila-link {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    width: 100%;
+    min-height: 72px;
+    padding: 1.15rem 2rem;
+    color: var(--color-dark-gray);
+    text-decoration: none;
+    transition: background-color 0.2s ease;
+}
+
+.perfil-fila-link:hover {
+    background-color: var(--color-surface-hover);
+    color: var(--color-dark-gray);
+}
+
+.perfil-fila-link:focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: -3px;
+}
+
+.perfil-fila-link__icono {
+    width: 44px;
+    height: 44px;
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background-color: var(--color-surface-subtle);
+    border: 1px solid var(--border-soft);
+    color: var(--color-primary);
+}
+
+.perfil-fila-link__texto {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+}
+
+.perfil-fila-link__titulo {
+    color: var(--color-primary);
+    font-weight: var(--font-medium);
+    font-size: 0.975rem;
+}
+
+.perfil-fila-link__detalle {
+    color: var(--color-text-secondary);
+    font-size: 0.85rem;
+    line-height: 1.4;
+}
+
+.perfil-fila-link__flecha {
+    flex-shrink: 0;
+    color: var(--color-primary);
+    transition: transform 0.2s ease;
+}
+
+.perfil-fila-link:hover .perfil-fila-link__flecha {
+    transform: translateX(3px);
+}
+
+/* ----- Zona 3: Salida ----- */
+
+.perfil-pie {
+    display: flex;
+    justify-content: flex-end;
+    padding: 1.25rem 2rem;
+    border-top: 1px solid var(--border-soft);
+    background-color: var(--color-surface-subtle);
+}
+
+.perfil-btn-logout {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 48px;
+    padding: 0.7rem 1.4rem;
+    font-size: 0.8rem;
+    cursor: pointer;
+}
+
+/* ----- Responsive: Tablet / Mobile ----- */
+
+@media (max-width: 767.98px) {
+    .perfil-pagina {
+        padding: 2.5rem 1rem 3.5rem;
+    }
+
+    .perfil-identidad,
+    .perfil-fila-link,
+    .perfil-pie {
+        padding-inline: 1.5rem;
+    }
+}
+
+@media (max-width: 575.98px) {
+    .perfil-pagina {
+        padding: 2rem 0.75rem 3rem;
+    }
+
+    .perfil-identidad {
+        flex-wrap: wrap;
+        align-items: flex-start;
+        gap: 0.9rem;
+        padding: 1.35rem 1.25rem;
+    }
+
+    .perfil-badge {
+        margin-left: calc(52px + 0.9rem);
+    }
+
+    .perfil-fila-link {
+        padding: 1rem 1.25rem;
+        gap: 0.85rem;
+    }
+
+    .perfil-pie {
+        padding: 1.25rem;
+    }
+
+    .perfil-btn-logout {
+        width: 100%;
+    }
+}
+
+@media (max-width: 374.98px) {
+    .perfil-avatar {
+        width: 44px;
+        height: 44px;
+    }
+
+    .perfil-badge {
+        margin-left: 0;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .perfil-fila-link,
+    .perfil-fila-link__flecha {
+        transition: none;
+    }
+
+    .perfil-fila-link:hover .perfil-fila-link__flecha {
+        transform: none;
+    }
+}

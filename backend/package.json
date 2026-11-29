@@ -9,6 +9,8 @@
     "test": "jest",
     "seed": "node src/scripts/seed.js",
     "seed:admin": "node src/scripts/seedAdmin.js",
+    "seed:demo": "node src/scripts/seedDemo.js",
+    "seed:demo:reset": "node src/scripts/seedDemo.js --reset",
     "seed:reset": "node src/scripts/seed.js --reset",
     "test:watch": "jest --watch",
     "test:coverage": "jest --coverage"

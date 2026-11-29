@@ -608,6 +608,10 @@
 }
 
 .pedido-confirmacion__acciones {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.75rem;
     margin-top: 1.75rem;
     text-align: center;
 }

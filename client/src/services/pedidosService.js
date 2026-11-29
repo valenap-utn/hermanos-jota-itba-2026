@@ -17,3 +17,43 @@ export async function crearPedido(items = []) {
 
     return respuesta.data;
 }
+
+// Obtiene el historial de pedidos del usuario autenticado mediante GET /api/pedidos
+export async function obtenerMisPedidos(params = {}) {
+    const query = new URLSearchParams();
+    if (params.page) query.set("page", params.page);
+    if (params.limit) query.set("limit", params.limit);
+
+    const queryString = query.toString();
+    const path = queryString ? `/pedidos?${queryString}` : "/pedidos";
+    const respuesta = await apiFetch(path);
+
+    return {
+        pedidos: Array.isArray(respuesta.data) ? respuesta.data : [],
+        meta: respuesta.meta || null
+    };
+}
+
+// Obtiene todos los pedidos del sistema (solo ADMIN) mediante GET /api/pedidos/admin
+export async function obtenerTodosLosPedidos(params = {}) {
+    const query = new URLSearchParams();
+    if (params.estado && params.estado !== "todos") query.set("estado", params.estado);
+    if (params.busqueda) query.set("busqueda", params.busqueda);
+    if (params.page) query.set("page", params.page);
+    if (params.limit) query.set("limit", params.limit);
+
+    const queryString = query.toString();
+    const path = queryString ? `/pedidos/admin?${queryString}` : "/pedidos/admin";
+    const respuesta = await apiFetch(path);
+
+    return {
+        pedidos: Array.isArray(respuesta.data) ? respuesta.data : [],
+        meta: respuesta.meta || null
+    };
+}
+
+// Obtiene el detalle de un pedido por id mediante GET /api/pedidos/:id
+export async function obtenerPedidoPorId(id) {
+    const respuesta = await apiFetch(`/pedidos/${id}`);
+    return respuesta.data;
+}
