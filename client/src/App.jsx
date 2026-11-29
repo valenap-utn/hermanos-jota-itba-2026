@@ -16,6 +16,10 @@ import ErrorBoundary from "./components/ErrorBoundary/ErrorBoundary";
 import ProtectedRoute from "./components/ProtectedRoute/ProtectedRoute";
 import Login from "./vistas/Login/Login";
 import Registro from "./vistas/Registro/Registro";
+import Perfil from "./vistas/Perfil/Perfil";
+import MisPedidos from "./vistas/MisPedidos/MisPedidos";
+import DetallePedido from "./vistas/MisPedidos/DetallePedido";
+import AdminPedidos from "./vistas/AdminPedidos/AdminPedidos";
 import {useAuth} from "./context/AuthContext";
 import {useToast} from "./context/ToastContext";
 import {ROLES} from "./constants/roles";
@@ -79,7 +83,29 @@ function App() {
                             element={<Registro/>}
                         />
 
+                        <Route element={<ProtectedRoute/>}>
+                            <Route
+                                path="/perfil"
+                                element={<Perfil/>}
+                            />
+
+                            <Route
+                                path="/mis-pedidos"
+                                element={<MisPedidos/>}
+                            />
+
+                            <Route
+                                path="/mis-pedidos/:id"
+                                element={<DetallePedido/>}
+                            />
+                        </Route>
+
                         <Route element={<ProtectedRoute roles={[ROLES.ADMIN]}/>}>
+                            <Route
+                                path="/admin/pedidos"
+                                element={<AdminPedidos/>}
+                            />
+
                             <Route
                                 path="/admin/crear-producto"
                                 element={<CrearProducto/>}

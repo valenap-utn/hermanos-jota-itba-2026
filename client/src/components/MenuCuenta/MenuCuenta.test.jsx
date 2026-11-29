@@ -250,14 +250,25 @@ describe("MenuCuenta", () => {
             expect(panel).toBeInTheDocument();
 
             const etiqueta = within(panel).queryByText("Administrador", {exact: true});
+            const perfilLink = within(panel).getByRole("link", {name: "Mi perfil"});
+            const misPedidosLink = within(panel).queryByRole("link", {name: "Mis pedidos"});
+            const pedidosAdminLink = within(panel).queryByRole("link", {name: "Pedidos de clientes"});
             const accesoRapido = within(panel).queryByRole("link", {name: "Agregar producto"});
+
+            expect(perfilLink).toHaveAttribute("href", "/perfil");
 
             if (esAdmin) {
                 expect(etiqueta).toBeInTheDocument();
+                expect(misPedidosLink).not.toBeInTheDocument();
+                expect(pedidosAdminLink).toBeInTheDocument();
+                expect(pedidosAdminLink).toHaveAttribute("href", "/admin/pedidos");
                 expect(accesoRapido).toBeInTheDocument();
                 expect(accesoRapido).toHaveAttribute("href", "/admin/crear-producto");
             } else {
                 expect(etiqueta).not.toBeInTheDocument();
+                expect(misPedidosLink).toBeInTheDocument();
+                expect(misPedidosLink).toHaveAttribute("href", "/mis-pedidos");
+                expect(pedidosAdminLink).not.toBeInTheDocument();
                 expect(accesoRapido).not.toBeInTheDocument();
             }
         });

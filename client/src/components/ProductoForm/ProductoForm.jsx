@@ -12,6 +12,10 @@ import {construirPayload, normalizarValoresIniciales,} from "./productoForm.util
 
 import SelectorImagenProducto from "./SelectorImagenProducto";
 import {useToast} from "../../context/ToastContext";
+import {
+    compararCategoriasEs,
+    formatearNombreCategoria,
+} from "../../utils/categorias";
 
 import "./ProductoForm.styles.css";
 
@@ -69,6 +73,14 @@ function ProductoForm({
     const categoriaSeleccionada = watch("categoria");
     const archivoImagen = watch("imagen");
     const imagenUrl = watch("imagenUrl");
+
+    const categoriasOrdenadas = useMemo(
+        () =>
+            [...categorias].sort((a, b) =>
+                compararCategoriasEs(a?.nombre, b?.nombre)
+            ),
+        [categorias]
+    );
 
     const procesando = cargando || isSubmitting;
 
@@ -438,22 +450,22 @@ function ProductoForm({
                                             : "Seleccioná una categoría"}
                                     </option>
 
-                                    {categorias.map((cat) => (
+                                    {categoriasOrdenadas.map((cat) => (
                                         <option
                                             key={cat._id || cat.nombre}
                                             value={cat.nombre}
                                         >
-                                            {cat.nombre}
+                                            {formatearNombreCategoria(cat.nombre)}
                                         </option>
                                     ))}
 
                                     {categoriaSeleccionada &&
                                         categoriaSeleccionada !== OTRA_CATEGORIA &&
-                                        !categorias.some(
+                                        !categoriasOrdenadas.some(
                                             (cat) => cat.nombre === categoriaSeleccionada
                                         ) && (
                                             <option value={categoriaSeleccionada}>
-                                                {categoriaSeleccionada}
+                                                {formatearNombreCategoria(categoriaSeleccionada)}
                                             </option>
                                         )}
 

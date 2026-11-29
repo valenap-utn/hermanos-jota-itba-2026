@@ -1,6 +1,14 @@
 import {useEffect, useId, useRef, useState} from "react";
 import {NavLink, useNavigate} from "react-router-dom";
-import {ChevronDown, CircleAlert, LogOut, Plus, UserRound} from "lucide-react";
+import {
+    ChevronDown,
+    CircleAlert,
+    ClipboardList,
+    LogOut,
+    Package,
+    Plus,
+    UserRound
+} from "lucide-react";
 
 import {CODIGOS_ERROR_SESION, useAuth} from "../../context/AuthContext";
 import {ROLES} from "../../constants/roles";
@@ -160,15 +168,48 @@ export function PanelCuenta({onCerrar, id}) {
                 <AvisoSesion onCerrar={onCerrar}/>
             )}
 
-            {usuario?.rol === ROLES.ADMIN && (
+            {usuario && (
                 <NavLink
-                    to="/admin/crear-producto"
+                    to="/perfil"
                     className="menu-cuenta__accion"
                     onClick={onCerrar}
                 >
-                    <Plus size={16} aria-hidden="true"/>
-                    Agregar producto
+                    <UserRound size={16} aria-hidden="true"/>
+                    Mi perfil
                 </NavLink>
+            )}
+
+            {usuario && usuario.rol !== ROLES.ADMIN && (
+                <NavLink
+                    to="/mis-pedidos"
+                    className="menu-cuenta__accion"
+                    onClick={onCerrar}
+                >
+                    <Package size={16} aria-hidden="true"/>
+                    Mis pedidos
+                </NavLink>
+            )}
+
+            {usuario?.rol === ROLES.ADMIN && (
+                <>
+                    <NavLink
+                        to="/admin/pedidos"
+                        className="menu-cuenta__accion"
+                        onClick={onCerrar}
+                    >
+                        <ClipboardList size={16} aria-hidden="true"/>
+                        Pedidos de clientes
+                    </NavLink>
+
+                    <NavLink
+                        to="/admin/crear-producto"
+                        className="menu-cuenta__accion"
+                        onClick={onCerrar}
+                    >
+                        <Plus size={16} aria-hidden="true"/>
+                        Agregar producto
+                    </NavLink>
+                </>
             )}
 
             {usuario && (

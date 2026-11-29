@@ -98,6 +98,30 @@ describe("ProductoForm - accesibilidad WCAG 2.2 y estados", () => {
         expect(selectCategoria).not.toBeDisabled();
     });
 
+    test("muestra las categorías capitalizadas y ordenadas alfabéticamente preservando el valor original", async () => {
+        obtenerCategorias.mockResolvedValueOnce([
+            { _id: "1", nombre: "sillas" },
+            { _id: "2", nombre: "almacenamiento" },
+            { _id: "3", nombre: "mesas" },
+        ]);
+
+        render(<ProductoForm modo="crear" onSubmit={jest.fn()} />);
+
+        await waitFor(() =>
+            expect(screen.getByRole("option", { name: "Almacenamiento" })).toBeInTheDocument()
+        );
+
+        const selectCategoria = screen.getByLabelText(/categoría/i);
+        const opciones = Array.from(selectCategoria.querySelectorAll("option"))
+            .map((opt) => ({ value: opt.value, label: opt.textContent }));
+
+        expect(opciones.slice(1, 4)).toEqual([
+            { value: "almacenamiento", label: "Almacenamiento" },
+            { value: "mesas", label: "Mesas" },
+            { value: "sillas", label: "Sillas" },
+        ]);
+    });
+
     test("en modo editar aclara que se conserva la imagen actual y permite guardar sin reingresarla", async () => {
         const onSubmit = jest.fn().mockResolvedValue(undefined);
 
