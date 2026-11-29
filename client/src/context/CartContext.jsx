@@ -59,45 +59,62 @@ export function CartProvider({children}) {
     const [catalogo, setCatalogo] = useState([]);
     const [cargando, setCargando] = useState(true);
     const [error, setError] = useState(null);
-    const [recarga, setRecarga] = useState(0);
     const cambiosDuranteCargaRef = useRef(new Map());
+    const versionSincronizacionRef = useRef(0);
+    const montadoRef = useRef(true);
 
-    useEffect(() => {
-        let activo = true;
+    const cargarCatalogo = useCallback(async ({silencioso = false} = {}) => {
+        const version = ++versionSincronizacionRef.current;
+        cambiosDuranteCargaRef.current = new Map();
 
-        async function hidratar() {
-            cambiosDuranteCargaRef.current = new Map();
-            try {
-                setCargando(true);
-                setError(null);
-                const res = await obtenerProductos();
-                const items = Array.isArray(res) ? res : res?.productos || [];
-                if (activo) {
-                    const productos = new Map(items.map((p) => [p._id, p]));
-                    cambiosDuranteCargaRef.current?.forEach((producto, id) => {
-                        if (producto === null) productos.delete(id);
-                        else productos.set(id, producto);
-                    });
-                    setCatalogo([...productos.values()]);
-                }
-            } catch {
-                if (activo) {
-                    setError("No se pudo sincronizar el catálogo de productos.");
-                }
-            } finally {
-                if (activo) {
-                    cambiosDuranteCargaRef.current = null;
+        if (!silencioso) {
+            setCargando(true);
+            setError(null);
+        }
+
+        try {
+            const res = await obtenerProductos();
+            const items = Array.isArray(res) ? res : res?.productos || [];
+
+            if (!montadoRef.current || version !== versionSincronizacionRef.current) {
+                return false;
+            }
+
+            const productos = new Map(items.map((p) => [p._id, p]));
+            cambiosDuranteCargaRef.current?.forEach((producto, id) => {
+                if (producto === null) productos.delete(id);
+                else productos.set(id, producto);
+            });
+            setCatalogo([...productos.values()]);
+            return true;
+        } catch {
+            if (
+                !silencioso &&
+                montadoRef.current &&
+                version === versionSincronizacionRef.current
+            ) {
+                setError("No se pudo sincronizar el catálogo de productos.");
+            }
+            return false;
+        } finally {
+            if (montadoRef.current && version === versionSincronizacionRef.current) {
+                cambiosDuranteCargaRef.current = null;
+                if (!silencioso) {
                     setCargando(false);
                 }
             }
         }
+    }, []);
 
-        hidratar();
+    useEffect(() => {
+        montadoRef.current = true;
+        cargarCatalogo({silencioso: false});
 
         return () => {
-            activo = false;
+            montadoRef.current = false;
+            versionSincronizacionRef.current += 1;
         };
-    }, [recarga]);
+    }, [cargarCatalogo]);
 
     useEffect(() => {
         guardarReferenciasLocales(referencias);
@@ -152,8 +169,12 @@ export function CartProvider({children}) {
     }, [carrito]);
 
     const reintentarSincronizacion = useCallback(() => {
-        setRecarga((n) => n + 1);
-    }, []);
+        cargarCatalogo({silencioso: false});
+    }, [cargarCatalogo]);
+
+    const refrescarCatalogo = useCallback(() => {
+        return cargarCatalogo({silencioso: true});
+    }, [cargarCatalogo]);
 
     const agregarAlCarrito = useCallback((productoOId, cantidad = 1) => {
         const esProducto = productoOId !== null && typeof productoOId === "object";
@@ -252,6 +273,7 @@ export function CartProvider({children}) {
         cargando,
         error,
         reintentarSincronizacion,
+        refrescarCatalogo,
         agregarAlCarrito,
         actualizarCantidad,
         eliminarDelCarrito,
@@ -265,6 +287,7 @@ export function CartProvider({children}) {
         cargando,
         error,
         reintentarSincronizacion,
+        refrescarCatalogo,
         agregarAlCarrito,
         actualizarCantidad,
         eliminarDelCarrito,
