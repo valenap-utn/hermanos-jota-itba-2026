@@ -17,3 +17,21 @@ export async function crearPedido(items = []) {
 
     return respuesta.data;
 }
+
+// Obtiene el historial de pedidos del usuario autenticado mediante GET /api/pedidos
+export async function obtenerMisPedidos() {
+    const respuesta = await apiFetch("/pedidos");
+    return Array.isArray(respuesta.data) ? respuesta.data : [];
+}
+
+// Obtiene todos los pedidos del sistema (solo ADMIN) mediante GET /api/pedidos/admin
+export async function obtenerTodosLosPedidos() {
+    const respuesta = await apiFetch("/pedidos/admin");
+    return Array.isArray(respuesta.data) ? respuesta.data : [];
+}
+
+// Obtiene el detalle de un pedido por id mediante GET /api/pedidos/:id
+export async function obtenerPedidoPorId(id) {
+    const respuesta = await apiFetch(`/pedidos/${id}`);
+    return respuesta.data;
+}

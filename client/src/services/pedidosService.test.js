@@ -1,5 +1,10 @@
 import { apiFetch } from "./apiClient";
-import { crearPedido } from "./pedidosService";
+import {
+    crearPedido,
+    obtenerMisPedidos,
+    obtenerPedidoPorId,
+    obtenerTodosLosPedidos
+} from "./pedidosService";
 
 jest.mock("./apiClient", () => ({
     apiFetch: jest.fn()
@@ -73,6 +78,58 @@ describe("pedidosService", () => {
             await expect(
                 crearPedido([{ id: "507f1f77bcf86cd799439012", cantidad: 2 }])
             ).rejects.toBe(error);
+        });
+    });
+
+    describe("obtenerMisPedidos", () => {
+        test("llama a GET /pedidos y retorna la lista de pedidos propios", async () => {
+            apiFetch.mockResolvedValue({
+                status: "success",
+                data: [pedidoCreado]
+            });
+
+            const resultado = await obtenerMisPedidos();
+
+            expect(apiFetch).toHaveBeenCalledWith("/pedidos");
+            expect(resultado).toEqual([pedidoCreado]);
+        });
+    });
+
+    describe("obtenerTodosLosPedidos", () => {
+        test("llama a GET /pedidos/admin y retorna la lista global de pedidos", async () => {
+            apiFetch.mockResolvedValue({
+                status: "success",
+                data: [pedidoCreado]
+            });
+
+            const resultado = await obtenerTodosLosPedidos();
+
+            expect(apiFetch).toHaveBeenCalledWith("/pedidos/admin");
+            expect(resultado).toEqual([pedidoCreado]);
+        });
+    });
+
+    describe("obtenerPedidoPorId", () => {
+        test("llama a GET /pedidos/:id y retorna el detalle del pedido", async () => {
+            apiFetch.mockResolvedValue({
+                status: "success",
+                data: pedidoCreado
+            });
+
+            const resultado = await obtenerPedidoPorId(pedidoCreado._id);
+
+            expect(apiFetch).toHaveBeenCalledWith(`/pedidos/${pedidoCreado._id}`);
+            expect(resultado).toEqual(pedidoCreado);
+        });
+
+        test("propaga error 403 cuando el pedido pertenece a otro usuario", async () => {
+            const error403 = Object.assign(
+                new Error("No tenés permisos para visualizar este pedido."),
+                { status: 403 }
+            );
+            apiFetch.mockRejectedValue(error403);
+
+            await expect(obtenerPedidoPorId(pedidoCreado._id)).rejects.toBe(error403);
         });
     });
 });

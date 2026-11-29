@@ -1,29 +1,16 @@
 import { useEffect, useRef } from "react";
+import { Link } from "react-router-dom";
 import { CircleCheck } from "lucide-react";
+import { useAuth } from "../../../context/AuthContext";
+import {
+    formatearEstado,
+    formatearFecha,
+    formatearMoneda
+} from "../../../utils/pedidoFormatters";
 import "../../../components/StatusModal/StatusModal.styles.css";
 
-function formatearMoneda(valor) {
-    const numero = Number(valor) || 0;
-    return `$${numero.toLocaleString("es-AR")}`;
-}
-
-function formatearFecha(fechaIso) {
-    if (!fechaIso) return null;
-    const fecha = new Date(fechaIso);
-    if (Number.isNaN(fecha.getTime())) return null;
-
-    return fecha.toLocaleString("es-AR", {
-        dateStyle: "medium",
-        timeStyle: "short"
-    });
-}
-
-function formatearEstado(estado) {
-    if (!estado || typeof estado !== "string") return "Confirmado";
-    return estado.charAt(0).toUpperCase() + estado.slice(1);
-}
-
 function ModalConfirmacionPedido({ show, pedido, onClose }) {
+    const { esAdmin } = useAuth();
     const modalRef = useRef(null);
     const closeButtonRef = useRef(null);
 
@@ -185,6 +172,16 @@ function ModalConfirmacionPedido({ show, pedido, onClose }) {
                             </div>
 
                             <div className="pedido-confirmacion__acciones">
+                                {!esAdmin && (
+                                    <Link
+                                        to="/mis-pedidos"
+                                        className="texto-titulo-cta btn-marca-secundario rounded-0 status-modal__action text-decoration-none"
+                                        onClick={onClose}
+                                    >
+                                        Ver mis pedidos
+                                    </Link>
+                                )}
+
                                 <button
                                     type="button"
                                     className="texto-titulo-cta btn-marca-primario rounded-0 status-modal__action"
