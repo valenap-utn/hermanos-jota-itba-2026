@@ -9,6 +9,10 @@ import { useCart } from "../../context/CartContext";
 import { useAuth } from "../../context/AuthContext";
 import { useToast } from "../../context/ToastContext";
 import ErrorState from "../../components/ErrorState/ErrorState";
+import {
+    compararCategoriasEs,
+    formatearNombreCategoria
+} from "../../utils/categorias";
 
 import {
     Search,
@@ -153,9 +157,9 @@ function ListaProductos() {
         return Array.from(mapa.entries())
             .map(([clave, nombreOriginal]) => ({
                 id: clave,
-                label: nombreOriginal.charAt(0).toUpperCase() + nombreOriginal.slice(1)
+                label: formatearNombreCategoria(nombreOriginal)
             }))
-            .sort((a, b) => a.label.localeCompare(b.label));
+            .sort((a, b) => compararCategoriasEs(a.label, b.label));
     }, [categorias]);
 
     const handleCambiarCategoria = (nuevaCat) => {
