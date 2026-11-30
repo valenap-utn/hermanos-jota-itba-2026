@@ -152,7 +152,7 @@ export function CartProvider({children}) {
                 ? prev
                 : referenciasValidas;
         });
-    }, [catalogo, cargando, error]);
+    }, [catalogo, cargando, error, setReferencias]);
 
     const carrito = useMemo(() => {
         if (catalogo.length === 0) return [];
@@ -296,7 +296,7 @@ export function CartProvider({children}) {
                     : item
             )
         );
-    }, [catalogo]);
+    }, [catalogo, setReferencias]);
 
     const eliminarDelCarrito = useCallback((id) => {
         if (!esIdValido(id)) return false;
@@ -318,7 +318,7 @@ export function CartProvider({children}) {
 
     const vaciarCarrito = useCallback(() => {
         setReferencias([]);
-    }, []);
+    }, [setReferencias]);
 
     const sincronizarProducto = useCallback((productoOId, {eliminado = false} = {}) => {
         const producto = productoOId !== null && typeof productoOId === "object"
@@ -337,7 +337,7 @@ export function CartProvider({children}) {
         setCatalogo((prev) => prev.some((p) => p._id === id)
             ? prev.map((p) => p._id === id ? producto : p)
             : [...prev, producto]);
-    }, []);
+    }, [setReferencias]);
 
     const value = useMemo(() => ({
         carrito,
