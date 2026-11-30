@@ -13,7 +13,7 @@ import {PLACEHOLDER_IMAGEN, manejarErrorImagen} from "../../config/imagenes";
 function DetalleProducto() {
     const {id} = useParams();
     const navigate = useNavigate();
-    const {carrito = [], agregarAlCarrito, sincronizarProducto} = useCart();
+    const {carrito = [], referencias = [], agregarAlCarrito, sincronizarProducto} = useCart();
     const {esAdmin} = useAuth();
     const {mostrarToast} = useToast();
 
@@ -21,7 +21,8 @@ function DetalleProducto() {
     const [cargando, setCargando] = useState(true);
     const [tipoError, setTipoError] = useState(null); // 'NOT_FOUND' | 'SERVER_ERROR' | null
     const [cantidad, setCantidad] = useState(1);
-    const [agregado, setAgregado] = useState(false);
+    const [cantidadAgregada, setCantidadAgregada] = useState(0);
+    const agregado = cantidadAgregada > 0;
     const timeoutRef = useRef(null);
     const [modalVisible, setModalVisible] = useState(false);
     const [eliminando, setEliminando] = useState(false);
@@ -41,8 +42,10 @@ function DetalleProducto() {
         };
     }, []);
 
+    const productoId = producto?._id || id;
     const unidadesEnCarrito =
-        carrito.find((item) => item.id === (producto?._id || id))?.cantidad || 0;
+        (carrito.find((item) => item.id === productoId) ??
+            referencias.find((item) => item.id === productoId))?.cantidad || 0;
     const stockTotal = producto?.stock !== undefined ? producto.stock : 0;
     const stockDisponible = Math.max(0, stockTotal - unidadesEnCarrito);
 
@@ -77,17 +80,26 @@ function DetalleProducto() {
 
     const handleAgregar = (e) => {
         if (!producto || stockDisponible === 0) return;
-        agregarAlCarrito(producto, cantidad);
-        setAgregado(true);
-        setCantidad(1);
+
+        const cantidadAAgregar = Math.min(cantidad, stockDisponible);
+        const resultado = agregarAlCarrito(producto, cantidadAAgregar);
 
         if (e?.detail > 0) {
             e.currentTarget.blur();
         }
 
         if (timeoutRef.current) clearTimeout(timeoutRef.current);
+
+        if (resultado === false) {
+            setCantidadAgregada(0);
+            return;
+        }
+
+        setCantidadAgregada(cantidadAAgregar);
+        setCantidad(1);
+
         timeoutRef.current = setTimeout(() => {
-            setAgregado(false);
+            setCantidadAgregada(0);
         }, 1800);
     };
 
@@ -260,10 +272,10 @@ function DetalleProducto() {
                                     sinStockTotal
                                         ? "Sin stock disponible"
                                         : alcanzoMaximoCarrito
-                                        ? "Alcanzaste el stock máximo en tu carrito"
-                                        : agregado
-                                        ? `${cantidad} ${cantidad === 1 ? "unidad" : "unidades"} de ${producto.nombre} añadidas al carrito`
-                                        : `Añadir ${cantidad} ${cantidad === 1 ? "unidad" : "unidades"} de ${producto.nombre} al carrito`
+                                            ? "Alcanzaste el stock máximo en tu carrito"
+                                            : agregado
+                                                ? `${cantidadAgregada} ${cantidadAgregada === 1 ? "unidad añadida" : "unidades añadidas"} de ${producto.nombre} al carrito`
+                                                : `Añadir ${cantidad} ${cantidad === 1 ? "unidad" : "unidades"} de ${producto.nombre} al carrito`
                                 }
                                 onClick={handleAgregar}
                             >
@@ -275,7 +287,7 @@ function DetalleProducto() {
                                     <>
                                         <Check size={18} aria-hidden="true"/>
                                         <span>
-                                            ¡{cantidad} {cantidad === 1 ? "unidad añadida" : "unidades añadidas"}!
+                                            ¡{cantidadAgregada} {cantidadAgregada === 1 ? "unidad añadida" : "unidades añadidas"}!
                                         </span>
                                     </>
                                 ) : (
@@ -288,7 +300,7 @@ function DetalleProducto() {
 
                             <span role="status" className="visually-hidden">
                                 {agregado
-                                    ? `Se ${cantidad === 1 ? "añadió 1 unidad" : `añadieron ${cantidad} unidades`} de ${producto.nombre} al carrito`
+                                    ? `Se ${cantidadAgregada === 1 ? "añadió 1 unidad" : `añadieron ${cantidadAgregada} unidades`} de ${producto.nombre} al carrito`
                                     : ""}
                             </span>
                         </div>

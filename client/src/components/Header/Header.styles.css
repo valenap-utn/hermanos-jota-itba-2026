@@ -253,7 +253,8 @@ button.navbar-toggler:focus-visible {
     flex-shrink: 0;
 }
 
-.cuenta-link.active {
+.cuenta-link.active,
+.carrito-link.active {
     background-color: var(--color-surface-hover);
 }
 

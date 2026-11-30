@@ -7,6 +7,14 @@ jest.mock("../services/productosService", () => ({
     obtenerProductos: jest.fn()
 }));
 
+const mockMostrarToast = jest.fn();
+
+jest.mock("./ToastContext", () => ({
+    useToast: () => ({
+        mostrarToast: mockMostrarToast
+    })
+}));
+
 const sillaCordoba = {
     _id: "507f1f77bcf86cd799439011",
     nombre: "Silla Córdoba",
@@ -512,6 +520,166 @@ describe("CartContext", () => {
             expect(result.current.cargando).toBe(false);
             expect(result.current.error).toBeNull();
             expect(result.current.carrito).toHaveLength(1);
+        });
+    });
+
+    describe("Notificaciones del carrito", () => {
+        test("muestra un toast de éxito en singular al agregar 1 unidad", async () => {
+            const {result} = await renderizarCarritoHidratado();
+
+            act(() => {
+                expect(result.current.agregarAlCarrito(sillaCordoba)).toBe(true);
+            });
+
+            expect(mockMostrarToast).toHaveBeenCalledTimes(1);
+            expect(mockMostrarToast).toHaveBeenCalledWith(
+                "Se agregó 1 unidad al carrito.",
+                "success"
+            );
+        });
+
+        test("muestra un toast de éxito en plural al agregar múltiples unidades", async () => {
+            const {result} = await renderizarCarritoHidratado();
+
+            act(() => {
+                expect(result.current.agregarAlCarrito(sillaCordoba, 2)).toBe(true);
+            });
+
+            expect(mockMostrarToast).toHaveBeenCalledTimes(1);
+            expect(mockMostrarToast).toHaveBeenCalledWith(
+                "Se agregaron 2 unidades al carrito.",
+                "success"
+            );
+        });
+
+        test("muestra un toast informativo al eliminar un producto", async () => {
+            const {result} = await renderizarCarritoHidratado();
+
+            act(() => {
+                result.current.agregarAlCarrito(sillaCordoba);
+            });
+
+            mockMostrarToast.mockClear();
+
+            act(() => {
+                expect(
+                    result.current.eliminarDelCarrito(sillaCordoba._id)
+                ).toBe(true);
+            });
+
+            expect(mockMostrarToast).toHaveBeenCalledTimes(1);
+            expect(mockMostrarToast).toHaveBeenCalledWith(
+                "Producto eliminado del carrito.",
+                "info"
+            );
+        });
+
+        test("muestra un toast de error al agregar un producto sin stock", async () => {
+            const {result} = await renderizarCarritoHidratado();
+
+            act(() => {
+                expect(
+                    result.current.agregarAlCarrito(sillonSinStock)
+                ).toBe(false);
+            });
+
+            expect(mockMostrarToast).toHaveBeenCalledTimes(1);
+            expect(mockMostrarToast).toHaveBeenCalledWith(
+                "Este producto no tiene stock disponible.",
+                "error"
+            );
+
+            expect(result.current.cartCount).toBe(0);
+        });
+
+        test("muestra un toast de error cuando se alcanza el stock máximo", async () => {
+            const {result} = await renderizarCarritoHidratado();
+
+            act(() => {
+                result.current.agregarAlCarrito(sillaCordoba, 3);
+            });
+
+            mockMostrarToast.mockClear();
+
+            act(() => {
+                expect(
+                    result.current.agregarAlCarrito(sillaCordoba)
+                ).toBe(false);
+            });
+
+            expect(mockMostrarToast).toHaveBeenCalledTimes(1);
+            expect(mockMostrarToast).toHaveBeenCalledWith(
+                "Ya alcanzaste el stock disponible de este producto.",
+                "error"
+            );
+
+            expect(result.current.cartCount).toBe(3);
+        });
+
+        test("muestra un toast informativo en plural cuando el agregado parcial suma varias unidades", async () => {
+            const {result} = await renderizarCarritoHidratado();
+
+            act(() => {
+                expect(
+                    result.current.agregarAlCarrito(sillaCordoba, 10)
+                ).toBe(true);
+            });
+
+            expect(mockMostrarToast).toHaveBeenCalledTimes(1);
+            expect(mockMostrarToast).toHaveBeenCalledWith(
+                "Se agregaron únicamente 3 unidades disponibles.",
+                "info"
+            );
+
+            expect(result.current.cartCount).toBe(3);
+        });
+
+        test("muestra un toast informativo en singular cuando el agregado parcial suma 1 unidad", async () => {
+            const {result} = await renderizarCarritoHidratado();
+
+            act(() => {
+                result.current.agregarAlCarrito(sillaCordoba, 2);
+            });
+
+            mockMostrarToast.mockClear();
+
+            act(() => {
+                expect(
+                    result.current.agregarAlCarrito(sillaCordoba, 5)
+                ).toBe(true);
+            });
+
+            expect(mockMostrarToast).toHaveBeenCalledTimes(1);
+            expect(mockMostrarToast).toHaveBeenCalledWith(
+                "Se agregó únicamente 1 unidad disponible.",
+                "info"
+            );
+
+            expect(result.current.cartCount).toBe(3);
+        });
+
+        test("no muestra notificaciones al intentar agregar un producto inválido", async () => {
+            const {result} = await renderizarCarritoHidratado();
+
+            act(() => {
+                expect(
+                    result.current.agregarAlCarrito("id-invalido")
+                ).toBe(false);
+            });
+
+            expect(mockMostrarToast).not.toHaveBeenCalled();
+        });
+
+        test("no muestra notificaciones al eliminar un producto inexistente en el carrito", async () => {
+            const {result} = await renderizarCarritoHidratado();
+
+            act(() => {
+                expect(
+                    result.current.eliminarDelCarrito(sillaCordoba._id)
+                ).toBe(false);
+            });
+
+            expect(mockMostrarToast).not.toHaveBeenCalled();
         });
     });
 

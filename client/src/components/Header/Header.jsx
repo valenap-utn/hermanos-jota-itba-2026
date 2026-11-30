@@ -123,9 +123,12 @@ function Header() {
                         {/* Acciones mobile */}
                         <div className="d-flex align-items-center ms-auto d-lg-none navbar-actions">
 
-                            <Link
+                            <NavLink
                                 to="/carrito"
-                                className="carrito-link"
+                                end
+                                className={({isActive}) =>
+                                    `carrito-link${isActive ? " active" : ""}`
+                                }
                                 aria-label={cartLabel}
                             >
                                 <ShoppingCart
@@ -139,7 +142,7 @@ function Header() {
                                 >
                                     {displayCount}
                                 </span>
-                            </Link>
+                            </NavLink>
 
                             <MenuCuenta
                                 mobile
@@ -220,9 +223,12 @@ function Header() {
 
                                 {/* Carrito desktop */}
                                 <li className="nav-item d-none d-lg-flex align-items-center ms-lg-3">
-                                    <Link
+                                    <NavLink
                                         to="/carrito"
-                                        className="carrito-link"
+                                        end
+                                        className={({isActive}) =>
+                                            `carrito-link${isActive ? " active" : ""}`
+                                        }
                                         aria-label={cartLabel}
                                     >
                                         <ShoppingCart
@@ -236,7 +242,7 @@ function Header() {
                                         >
                                             {displayCount}
                                         </span>
-                                    </Link>
+                                    </NavLink>
                                 </li>
 
                             </ul>

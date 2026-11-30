@@ -15,15 +15,22 @@ function ProductCard({ producto, onAgregarAlCarrito, mostrarEditar, onEliminar }
   }, []);
 
   const handleAgregar = (e) => {
-    onAgregarAlCarrito(producto);
-    setAgregado(true);
+    const resultado = onAgregarAlCarrito(producto);
 
-    // Si fue un clic de puntero, liberamos el foco para evitar el anillo visual persistente
+    // Liberar el foco si fue un clic de puntero.
     if (e?.detail > 0) {
       e.currentTarget.blur();
     }
 
     if (timeoutRef.current) clearTimeout(timeoutRef.current);
+
+    if (resultado === false) {
+      setAgregado(false);
+      return;
+    }
+
+    setAgregado(true);
+
     timeoutRef.current = setTimeout(() => {
       setAgregado(false);
     }, 1500);
