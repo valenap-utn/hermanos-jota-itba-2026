@@ -1,7 +1,8 @@
 import {createContext, useCallback, useContext, useEffect, useMemo, useRef, useState} from "react";
 import {obtenerProductos} from "../services/productosService";
+import {useToast} from "./ToastContext";
 
-const CARRITO_STORAGE_KEY = "hermanosJotaCarrito";
+export const CARRITO_STORAGE_KEY = "hermanosJotaCarrito";
 
 const CartContext = createContext(null);
 
@@ -55,48 +56,81 @@ function guardarReferenciasLocales(referencias) {
 }
 
 export function CartProvider({children}) {
-    const [referencias, setReferencias] = useState(() => cargarReferenciasLocales());
+    const {mostrarToast} = useToast();
+
+    const [referencias, setReferenciasState] = useState(() => cargarReferenciasLocales());
+    const referenciasRef = useRef(referencias);
+
+    const setReferencias = useCallback((actualizacion) => {
+        const anteriores = referenciasRef.current;
+
+        const siguientes = typeof actualizacion === "function"
+            ? actualizacion(anteriores)
+            : actualizacion;
+
+        referenciasRef.current = siguientes;
+        setReferenciasState(siguientes);
+    }, []);
+
     const [catalogo, setCatalogo] = useState([]);
     const [cargando, setCargando] = useState(true);
     const [error, setError] = useState(null);
-    const [recarga, setRecarga] = useState(0);
     const cambiosDuranteCargaRef = useRef(new Map());
+    const versionSincronizacionRef = useRef(0);
+    const montadoRef = useRef(true);
 
-    useEffect(() => {
-        let activo = true;
+    const cargarCatalogo = useCallback(async ({silencioso = false} = {}) => {
+        const version = ++versionSincronizacionRef.current;
+        cambiosDuranteCargaRef.current = new Map();
 
-        async function hidratar() {
-            try {
-                setCargando(true);
-                setError(null);
-                const res = await obtenerProductos();
-                const items = Array.isArray(res) ? res : res?.productos || [];
-                if (activo) {
-                    const productos = new Map(items.map((p) => [p._id, p]));
-                    cambiosDuranteCargaRef.current?.forEach((producto, id) => {
-                        if (producto === null) productos.delete(id);
-                        else productos.set(id, producto);
-                    });
-                    setCatalogo([...productos.values()]);
-                }
-            } catch {
-                if (activo) {
-                    setError("No se pudo sincronizar el catálogo de productos.");
-                }
-            } finally {
-                if (activo) {
-                    cambiosDuranteCargaRef.current = null;
+        if (!silencioso) {
+            setCargando(true);
+            setError(null);
+        }
+
+        try {
+            const res = await obtenerProductos();
+            const items = Array.isArray(res) ? res : res?.productos || [];
+
+            if (!montadoRef.current || version !== versionSincronizacionRef.current) {
+                return false;
+            }
+
+            const productos = new Map(items.map((p) => [p._id, p]));
+            cambiosDuranteCargaRef.current?.forEach((producto, id) => {
+                if (producto === null) productos.delete(id);
+                else productos.set(id, producto);
+            });
+            setCatalogo([...productos.values()]);
+            return true;
+        } catch {
+            if (
+                !silencioso &&
+                montadoRef.current &&
+                version === versionSincronizacionRef.current
+            ) {
+                setError("No se pudo sincronizar el catálogo de productos.");
+            }
+            return false;
+        } finally {
+            if (montadoRef.current && version === versionSincronizacionRef.current) {
+                cambiosDuranteCargaRef.current = null;
+                if (!silencioso) {
                     setCargando(false);
                 }
             }
         }
+    }, []);
 
-        hidratar();
+    useEffect(() => {
+        montadoRef.current = true;
+        cargarCatalogo({silencioso: false});
 
         return () => {
-            activo = false;
+            montadoRef.current = false;
+            versionSincronizacionRef.current += 1;
         };
-    }, [recarga]);
+    }, [cargarCatalogo]);
 
     useEffect(() => {
         guardarReferenciasLocales(referencias);
@@ -118,7 +152,7 @@ export function CartProvider({children}) {
                 ? prev
                 : referenciasValidas;
         });
-    }, [catalogo, cargando, error]);
+    }, [catalogo, cargando, error, setReferencias]);
 
     const carrito = useMemo(() => {
         if (catalogo.length === 0) return [];
@@ -151,14 +185,55 @@ export function CartProvider({children}) {
     }, [carrito]);
 
     const reintentarSincronizacion = useCallback(() => {
-        setRecarga((n) => n + 1);
-    }, []);
+        cargarCatalogo({silencioso: false});
+    }, [cargarCatalogo]);
+
+    const refrescarCatalogo = useCallback(() => {
+        return cargarCatalogo({silencioso: true});
+    }, [cargarCatalogo]);
 
     const agregarAlCarrito = useCallback((productoOId, cantidad = 1) => {
         const esProducto = productoOId !== null && typeof productoOId === "object";
         const id = esProducto ? productoOId._id : productoOId;
 
-        if (!esIdValido(id) || !Number.isInteger(cantidad) || cantidad <= 0) return;
+        if (!esIdValido(id) || !Number.isInteger(cantidad) || cantidad <= 0) {
+            return false;
+        }
+
+        const prodCatalogo = catalogo.find((p) => p._id === id);
+
+        const stockDisponible = esProducto && productoOId.stock !== undefined
+            ? productoOId.stock
+            : (prodCatalogo?.stock ?? 0);
+
+        const referenciasActuales = referenciasRef.current;
+
+        const itemExistente = referenciasActuales.find(
+            (item) => item.id === id
+        );
+
+        const cantidadActual = itemExistente?.cantidad ?? 0;
+
+        const nuevaCantidad = Math.min(
+            stockDisponible,
+            cantidadActual + cantidad
+        );
+
+        if (stockDisponible <= 0) {
+            mostrarToast(
+                "Este producto no tiene stock disponible.",
+                "error"
+            );
+            return false;
+        }
+
+        if (nuevaCantidad <= cantidadActual) {
+            mostrarToast(
+                "Ya alcanzaste el stock disponible de este producto.",
+                "error"
+            );
+            return false;
+        }
 
         if (esProducto && productoOId.nombre && productoOId.precio !== undefined) {
             setCatalogo((prev) => {
@@ -167,23 +242,36 @@ export function CartProvider({children}) {
             });
         }
 
-        setReferencias((prev) => {
-            const index = prev.findIndex((item) => item.id === id);
-            const prodCatalogo = catalogo.find((p) => p._id === id);
-            const stockDisponible = (esProducto && productoOId.stock !== undefined) ? productoOId.stock : (prodCatalogo?.stock ?? 0);
-            if (stockDisponible <= 0) return prev;
-
-            if (index !== -1) {
-                return prev.map((item, idx) =>
-                    idx === index
-                        ? {id: item.id, cantidad: Math.min(stockDisponible, item.cantidad + cantidad)}
+        setReferencias((prev) =>
+            itemExistente
+                ? prev.map((item) =>
+                    item.id === id
+                        ? {...item, cantidad: nuevaCantidad}
                         : item
-                );
-            }
+                )
+                : [...prev, {id, cantidad: nuevaCantidad}]
+        );
 
-            return [...prev, {id, cantidad: Math.min(stockDisponible, cantidad)}];
-        });
-    }, [catalogo]);
+        const unidadesAgregadas = nuevaCantidad - cantidadActual;
+
+        if (unidadesAgregadas < cantidad) {
+            mostrarToast(
+                unidadesAgregadas === 1
+                    ? "Se agregó únicamente 1 unidad disponible."
+                    : `Se agregaron únicamente ${unidadesAgregadas} unidades disponibles.`,
+                "info"
+            );
+        } else {
+            mostrarToast(
+                unidadesAgregadas === 1
+                    ? "Se agregó 1 unidad al carrito."
+                    : `Se agregaron ${unidadesAgregadas} unidades al carrito.`,
+                "success"
+            );
+        }
+
+        return true;
+    }, [catalogo, mostrarToast, setReferencias]);
 
     const actualizarCantidad = useCallback((id, nuevaCantidad) => {
         if (!esIdValido(id) || !Number.isInteger(nuevaCantidad)) return;
@@ -198,6 +286,11 @@ export function CartProvider({children}) {
             ? Math.min(prodCatalogo.stock, nuevaCantidad)
             : nuevaCantidad;
 
+        if (cantidadAjustada <= 0) {
+            setReferencias((prev) => prev.filter((item) => item.id !== id));
+            return;
+        }
+
         setReferencias((prev) =>
             prev.map((item) =>
                 item.id === id
@@ -205,19 +298,29 @@ export function CartProvider({children}) {
                     : item
             )
         );
-    }, [catalogo]);
+    }, [catalogo, setReferencias]);
 
     const eliminarDelCarrito = useCallback((id) => {
-        if (!esIdValido(id)) return;
+        if (!esIdValido(id)) return false;
+
+        const existe = referenciasRef.current.some(
+            (item) => item.id === id
+        );
+
+        if (!existe) return false;
 
         setReferencias((prev) =>
             prev.filter((item) => item.id !== id)
         );
-    }, []);
+
+        mostrarToast("Producto eliminado del carrito.", "info");
+
+        return true;
+    }, [mostrarToast, setReferencias]);
 
     const vaciarCarrito = useCallback(() => {
         setReferencias([]);
-    }, []);
+    }, [setReferencias]);
 
     const sincronizarProducto = useCallback((productoOId, {eliminado = false} = {}) => {
         const producto = productoOId !== null && typeof productoOId === "object"
@@ -236,9 +339,9 @@ export function CartProvider({children}) {
         setCatalogo((prev) => prev.some((p) => p._id === id)
             ? prev.map((p) => p._id === id ? producto : p)
             : [...prev, producto]);
-    }, []);
+    }, [setReferencias]);
 
-    const value = {
+    const value = useMemo(() => ({
         carrito,
         referencias,
         cartCount,
@@ -246,12 +349,27 @@ export function CartProvider({children}) {
         cargando,
         error,
         reintentarSincronizacion,
+        refrescarCatalogo,
         agregarAlCarrito,
         actualizarCantidad,
         eliminarDelCarrito,
         vaciarCarrito,
         sincronizarProducto
-    };
+    }), [
+        carrito,
+        referencias,
+        cartCount,
+        totalGeneral,
+        cargando,
+        error,
+        reintentarSincronizacion,
+        refrescarCatalogo,
+        agregarAlCarrito,
+        actualizarCantidad,
+        eliminarDelCarrito,
+        vaciarCarrito,
+        sincronizarProducto
+    ]);
 
     return <CartContext.Provider value={value}>{children}</CartContext.Provider>;
 }

@@ -2,6 +2,7 @@ import { useState, useRef, useEffect } from "react";
 import "./ProductCard.styles.css";
 import { ArrowRight, ShoppingCart, Check, Pencil, Trash2 } from "lucide-react";
 import { Link } from "react-router-dom";
+import { PLACEHOLDER_IMAGEN, manejarErrorImagen } from "../../config/imagenes";
 
 function ProductCard({ producto, onAgregarAlCarrito, mostrarEditar, onEliminar }) {
   const [agregado, setAgregado] = useState(false);
@@ -14,15 +15,22 @@ function ProductCard({ producto, onAgregarAlCarrito, mostrarEditar, onEliminar }
   }, []);
 
   const handleAgregar = (e) => {
-    onAgregarAlCarrito(producto);
-    setAgregado(true);
+    const resultado = onAgregarAlCarrito(producto);
 
-    // Si fue un clic de puntero, liberamos el foco para evitar el anillo visual persistente
+    // Liberar el foco si fue un clic de puntero.
     if (e?.detail > 0) {
       e.currentTarget.blur();
     }
 
     if (timeoutRef.current) clearTimeout(timeoutRef.current);
+
+    if (resultado === false) {
+      setAgregado(false);
+      return;
+    }
+
+    setAgregado(true);
+
     timeoutRef.current = setTimeout(() => {
       setAgregado(false);
     }, 1500);
@@ -41,8 +49,9 @@ function ProductCard({ producto, onAgregarAlCarrito, mostrarEditar, onEliminar }
       <figure className="product-card-figure">
         <img
           className="product-card-image"
-          src={producto.imagenUrl}
+          src={producto.imagenUrl || PLACEHOLDER_IMAGEN}
           alt={producto.nombre}
+          onError={manejarErrorImagen}
         />
       </figure>
 

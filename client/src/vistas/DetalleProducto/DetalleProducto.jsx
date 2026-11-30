@@ -2,29 +2,39 @@ import {useEffect, useRef, useState} from "react";
 import {Link, useNavigate, useParams} from "react-router-dom";
 import "./DetalleProducto.styles.css";
 import {useCart} from "../../context/CartContext";
+import {useAuth} from "../../context/AuthContext";
 import {useToast} from "../../context/ToastContext";
 import {obtenerProductoPorId, eliminarProducto} from "../../services/productosService";
 import ConfirmModal from "../../components/ConfirmModal/ConfirmModal";
 import ErrorState from "../../components/ErrorState/ErrorState";
 import {ArrowLeft, Check, Minus, Pencil, Plus, ShoppingCart, Trash2} from "lucide-react";
+import {PLACEHOLDER_IMAGEN, manejarErrorImagen} from "../../config/imagenes";
 
-function DetalleProducto({onAgregarAlCarrito}) {
+function DetalleProducto() {
     const {id} = useParams();
     const navigate = useNavigate();
-    const {carrito = []} = useCart();
+    const {carrito = [], referencias = [], agregarAlCarrito, sincronizarProducto} = useCart();
+    const {esAdmin} = useAuth();
     const {mostrarToast} = useToast();
 
     const [producto, setProducto] = useState(null);
     const [cargando, setCargando] = useState(true);
     const [tipoError, setTipoError] = useState(null); // 'NOT_FOUND' | 'SERVER_ERROR' | null
     const [cantidad, setCantidad] = useState(1);
-    const [agregado, setAgregado] = useState(false);
+    const [cantidadAgregada, setCantidadAgregada] = useState(0);
+    const agregado = cantidadAgregada > 0;
     const timeoutRef = useRef(null);
-    const {sincronizarProducto} = useCart();
     const [modalVisible, setModalVisible] = useState(false);
     const [eliminando, setEliminando] = useState(false);
     const [errorEliminar, setErrorEliminar] = useState("");
     const [recarga, setRecarga] = useState(0);
+
+    useEffect(() => {
+        if (!esAdmin) {
+            setModalVisible(false);
+            setErrorEliminar("");
+        }
+    }, [esAdmin]);
 
     useEffect(() => {
         return () => {
@@ -32,8 +42,10 @@ function DetalleProducto({onAgregarAlCarrito}) {
         };
     }, []);
 
+    const productoId = producto?._id || id;
     const unidadesEnCarrito =
-        carrito.find((item) => item.id === (producto?._id || id))?.cantidad || 0;
+        (carrito.find((item) => item.id === productoId) ??
+            referencias.find((item) => item.id === productoId))?.cantidad || 0;
     const stockTotal = producto?.stock !== undefined ? producto.stock : 0;
     const stockDisponible = Math.max(0, stockTotal - unidadesEnCarrito);
 
@@ -56,27 +68,38 @@ function DetalleProducto({onAgregarAlCarrito}) {
             navigate("/productos");
         } catch (err) {
             setModalVisible(false);
-            const msg = err.message || "No se pudo eliminar el producto. Intentá nuevamente.";
-            setErrorEliminar(msg);
-            mostrarToast(msg, "error");
+            if (!err.sesionExpirada) {
+                const msg = err.message || "No se pudo eliminar el producto. Intentá nuevamente.";
+                setErrorEliminar(msg);
+                mostrarToast(msg, "error");
+            }
         } finally {
             setEliminando(false);
         }
     };
 
     const handleAgregar = (e) => {
-        if (!onAgregarAlCarrito || !producto || stockDisponible === 0) return;
-        onAgregarAlCarrito(producto, cantidad);
-        setAgregado(true);
-        setCantidad(1);
+        if (!producto || stockDisponible === 0) return;
+
+        const cantidadAAgregar = Math.min(cantidad, stockDisponible);
+        const resultado = agregarAlCarrito(producto, cantidadAAgregar);
 
         if (e?.detail > 0) {
             e.currentTarget.blur();
         }
 
         if (timeoutRef.current) clearTimeout(timeoutRef.current);
+
+        if (resultado === false) {
+            setCantidadAgregada(0);
+            return;
+        }
+
+        setCantidadAgregada(cantidadAAgregar);
+        setCantidad(1);
+
         timeoutRef.current = setTimeout(() => {
-            setAgregado(false);
+            setCantidadAgregada(0);
         }, 1800);
     };
 
@@ -162,7 +185,12 @@ function DetalleProducto({onAgregarAlCarrito}) {
                 <article className="row g-4 g-lg-5">
                     <div className="col-12 col-lg-7">
                         <figure className="detalle-figura mb-0">
-                            <img className="detalle-imagen" src={producto.imagenUrl} alt={producto.nombre}/>
+                            <img
+                                className="detalle-imagen"
+                                src={producto.imagenUrl || PLACEHOLDER_IMAGEN}
+                                alt={producto.nombre}
+                                onError={manejarErrorImagen}
+                            />
                         </figure>
                     </div>
 
@@ -179,133 +207,135 @@ function DetalleProducto({onAgregarAlCarrito}) {
                                 : "Precio a confirmar"}
                         </p>
 
-                        <p className="texto-principal detalle-descripcion">{producto.descripcion}</p>
+                        <p className="texto-principal detalle-descripcion">{producto.descripcion || "Sin descripción disponible."}</p>
 
-                        {onAgregarAlCarrito && (
-                            <div className="detalle-comprar-bloque mt-4">
-                                <div className="d-flex align-items-center gap-3 mb-3">
-                                    <span className="detalle-cantidad-label texto-secundario-leyenda">
-                                        Cantidad:
+                        <div className="detalle-comprar-bloque mt-4">
+                            <div className="d-flex align-items-center gap-3 mb-3">
+                                <span className="detalle-cantidad-label texto-secundario-leyenda">
+                                    Cantidad:
+                                </span>
+
+                                <div
+                                    className="detalle-cantidad-selector"
+                                    role="group"
+                                    aria-label={`Seleccionar cantidad para ${producto.nombre}`}
+                                >
+                                    <button
+                                        type="button"
+                                        className="detalle-btn-cantidad"
+                                        onClick={decrementarCantidad}
+                                        disabled={cantidad <= 1 || noSePuedeAgregar}
+                                        aria-label="Disminuir cantidad"
+                                    >
+                                        <Minus size={16} aria-hidden="true"/>
+                                    </button>
+
+                                    <span
+                                        className="detalle-cantidad-valor"
+                                        aria-live="polite"
+                                        aria-atomic="true"
+                                    >
+                                        {noSePuedeAgregar ? 0 : cantidad}
                                     </span>
 
-                                    <div
-                                        className="detalle-cantidad-selector"
-                                        role="group"
-                                        aria-label={`Seleccionar cantidad para ${producto.nombre}`}
+                                    <button
+                                        type="button"
+                                        className="detalle-btn-cantidad"
+                                        onClick={incrementarCantidad}
+                                        disabled={cantidad >= stockDisponible || noSePuedeAgregar}
+                                        aria-label="Aumentar cantidad"
                                     >
-                                        <button
-                                            type="button"
-                                            className="detalle-btn-cantidad"
-                                            onClick={decrementarCantidad}
-                                            disabled={cantidad <= 1 || noSePuedeAgregar}
-                                            aria-label="Disminuir cantidad"
-                                        >
-                                            <Minus size={16} aria-hidden="true"/>
-                                        </button>
-
-                                        <span
-                                            className="detalle-cantidad-valor"
-                                            aria-live="polite"
-                                            aria-atomic="true"
-                                        >
-                                            {noSePuedeAgregar ? 0 : cantidad}
-                                        </span>
-
-                                        <button
-                                            type="button"
-                                            className="detalle-btn-cantidad"
-                                            onClick={incrementarCantidad}
-                                            disabled={cantidad >= stockDisponible || noSePuedeAgregar}
-                                            aria-label="Aumentar cantidad"
-                                        >
-                                            <Plus size={16} aria-hidden="true"/>
-                                        </button>
-                                    </div>
-
-                                    {unidadesEnCarrito > 0 && stockDisponible > 0 && (
-                                        <span className="text-muted small">
-                                            ({unidadesEnCarrito} en carrito, quedan {stockDisponible})
-                                        </span>
-                                    )}
-
-                                    {unidadesEnCarrito === 0 && stockTotal <= 5 && stockTotal > 0 && (
-                                        <span className="text-muted small">
-                                            (Últimas {stockTotal} unidades)
-                                        </span>
-                                    )}
+                                        <Plus size={16} aria-hidden="true"/>
+                                    </button>
                                 </div>
 
-                                <button
-                                    type="button"
-                                    className={`btn btn-marca-primario texto-titulo-cta rounded-0 w-100 py-3 d-flex align-items-center justify-content-center gap-2 detalle-btn-agregar ${
-                                        agregado ? "detalle-btn-agregar--agregado" : ""
-                                    }`}
-                                    disabled={noSePuedeAgregar}
-                                    aria-label={
-                                        sinStockTotal
-                                            ? "Sin stock disponible"
-                                            : alcanzoMaximoCarrito
-                                            ? "Alcanzaste el stock máximo en tu carrito"
-                                            : agregado
-                                            ? `${cantidad} ${cantidad === 1 ? "unidad" : "unidades"} de ${producto.nombre} añadidas al carrito`
-                                            : `Añadir ${cantidad} ${cantidad === 1 ? "unidad" : "unidades"} de ${producto.nombre} al carrito`
-                                    }
-                                    onClick={handleAgregar}
-                                >
-                                    {sinStockTotal ? (
-                                        <span>Sin stock disponible</span>
-                                    ) : alcanzoMaximoCarrito ? (
-                                        <span>Alcanzaste el stock máximo en tu carrito</span>
-                                    ) : agregado ? (
-                                        <>
-                                            <Check size={18} aria-hidden="true"/>
-                                            <span>
-                                                ¡{cantidad} {cantidad === 1 ? "unidad añadida" : "unidades añadidas"}!
-                                            </span>
-                                        </>
-                                    ) : (
-                                        <>
-                                            <ShoppingCart size={18} aria-hidden="true"/>
-                                            <span>Añadir al carrito</span>
-                                        </>
-                                    )}
-                                </button>
+                                {unidadesEnCarrito > 0 && stockDisponible > 0 && (
+                                    <span className="text-muted small">
+                                        ({unidadesEnCarrito} en carrito, quedan {stockDisponible})
+                                    </span>
+                                )}
 
-                                <span role="status" className="visually-hidden">
-                                    {agregado
-                                        ? `Se ${cantidad === 1 ? "añadió 1 unidad" : `añadieron ${cantidad} unidades`} de ${producto.nombre} al carrito`
-                                        : ""}
-                                </span>
+                                {unidadesEnCarrito === 0 && stockTotal <= 5 && stockTotal > 0 && (
+                                    <span className="text-muted small">
+                                        (Últimas {stockTotal} unidades)
+                                    </span>
+                                )}
                             </div>
-                        )}
-
-                        <div className="detalle-admin-acciones mt-4">
-                            <Link
-                                to={`/admin/editar-producto/${producto._id}`}
-                                className="detalle-btn-editar texto-titulo-cta"
-                            >
-                                <Pencil size={18} aria-hidden="true" />
-                                Editar producto
-                            </Link>
 
                             <button
                                 type="button"
-                                className="detalle-btn-eliminar texto-titulo-cta"
-                                onClick={() => {
-                                    setErrorEliminar("");
-                                    setModalVisible(true);
-                                }}
-                                disabled={eliminando}
+                                className={`btn btn-marca-primario texto-titulo-cta rounded-0 w-100 py-3 d-flex align-items-center justify-content-center gap-2 detalle-btn-agregar ${
+                                    agregado ? "detalle-btn-agregar--agregado" : ""
+                                }`}
+                                disabled={noSePuedeAgregar}
+                                aria-label={
+                                    sinStockTotal
+                                        ? "Sin stock disponible"
+                                        : alcanzoMaximoCarrito
+                                            ? "Alcanzaste el stock máximo en tu carrito"
+                                            : agregado
+                                                ? `${cantidadAgregada} ${cantidadAgregada === 1 ? "unidad añadida" : "unidades añadidas"} de ${producto.nombre} al carrito`
+                                                : `Añadir ${cantidad} ${cantidad === 1 ? "unidad" : "unidades"} de ${producto.nombre} al carrito`
+                                }
+                                onClick={handleAgregar}
                             >
-                                <Trash2 size={18} aria-hidden="true" />
-                                Eliminar producto
+                                {sinStockTotal ? (
+                                    <span>Sin stock disponible</span>
+                                ) : alcanzoMaximoCarrito ? (
+                                    <span>Alcanzaste el stock máximo en tu carrito</span>
+                                ) : agregado ? (
+                                    <>
+                                        <Check size={18} aria-hidden="true"/>
+                                        <span>
+                                            ¡{cantidadAgregada} {cantidadAgregada === 1 ? "unidad añadida" : "unidades añadidas"}!
+                                        </span>
+                                    </>
+                                ) : (
+                                    <>
+                                        <ShoppingCart size={18} aria-hidden="true"/>
+                                        <span>Añadir al carrito</span>
+                                    </>
+                                )}
                             </button>
+
+                            <span role="status" className="visually-hidden">
+                                {agregado
+                                    ? `Se ${cantidadAgregada === 1 ? "añadió 1 unidad" : `añadieron ${cantidadAgregada} unidades`} de ${producto.nombre} al carrito`
+                                    : ""}
+                            </span>
                         </div>
 
-                        {errorEliminar && (
-                            <div className="detalle-error-operacion mt-3" role="alert">
-                                <p className="mb-0">{errorEliminar}</p>
-                            </div>
+                        {esAdmin && (
+                            <>
+                                <div className="detalle-admin-acciones mt-4">
+                                    <Link
+                                        to={`/admin/editar-producto/${producto._id}`}
+                                        className="detalle-btn-editar texto-titulo-cta"
+                                    >
+                                        <Pencil size={18} aria-hidden="true" />
+                                        Editar producto
+                                    </Link>
+
+                                    <button
+                                        type="button"
+                                        className="detalle-btn-eliminar texto-titulo-cta"
+                                        onClick={() => {
+                                            setErrorEliminar("");
+                                            setModalVisible(true);
+                                        }}
+                                        disabled={eliminando}
+                                    >
+                                        <Trash2 size={18} aria-hidden="true" />
+                                        Eliminar producto
+                                    </button>
+                                </div>
+
+                                {errorEliminar && (
+                                    <div className="detalle-error-operacion mt-3" role="alert">
+                                        <p className="mb-0">{errorEliminar}</p>
+                                    </div>
+                                )}
+                            </>
                         )}
                     </div>
 
@@ -343,15 +373,17 @@ function DetalleProducto({onAgregarAlCarrito}) {
                     </div>
                 </article>
 
-                <ConfirmModal
-                    show={modalVisible}
-                    title="Eliminar producto"
-                    message={`¿Confirmás que querés eliminar "${producto.nombre}"? Esta acción no se puede deshacer.`}
-                    actionLabel="Eliminar definitivamente"
-                    onConfirmar={handleEliminar}
-                    onCancelar={() => setModalVisible(false)}
-                    procesando={eliminando}
-                />
+                {esAdmin && (
+                    <ConfirmModal
+                        show={modalVisible}
+                        title="Eliminar producto"
+                        message={`¿Confirmás que querés eliminar "${producto.nombre}"? Esta acción no se puede deshacer.`}
+                        actionLabel="Eliminar definitivamente"
+                        onConfirmar={handleEliminar}
+                        onCancelar={() => setModalVisible(false)}
+                        procesando={eliminando}
+                    />
+                )}
             </div>
         </section>
     );

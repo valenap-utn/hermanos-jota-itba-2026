@@ -504,6 +504,124 @@
     cursor: not-allowed;
 }
 
+.btn-eliminar-carrito:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+.carrito-item-stock-alerta {
+    margin-top: 0.25rem;
+    color: var(--color-error);
+    font-weight: var(--font-medium);
+}
+
+.carrito-error-compra {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.6rem;
+
+    margin-top: 1.25rem;
+    padding: 0.85rem 1rem;
+
+    border: 1px solid var(--color-error);
+    border-radius: 2px;
+
+    background-color: rgba(163, 32, 32, 0.08);
+    color: var(--color-error);
+
+    font-size: 0.9rem;
+    line-height: 1.45;
+}
+
+.carrito-error-compra__icono {
+    flex-shrink: 0;
+    margin-top: 0.1rem;
+}
+
+/* ------------ Modal de confirmación de pedido ------------ */
+
+.pedido-confirmacion__body {
+    padding: 2.75rem 2.5rem 2.25rem;
+}
+
+.pedido-confirmacion__header {
+    text-align: center;
+    margin-bottom: 1.75rem;
+}
+
+.pedido-confirmacion__icon {
+    margin-bottom: 1rem;
+}
+
+.pedido-confirmacion__subtitulo {
+    max-width: 30rem;
+    margin: 0 auto;
+    color: var(--color-dark-gray);
+}
+
+.pedido-confirmacion__meta {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 1rem;
+
+    margin: 0 0 1.5rem;
+    padding: 1rem 1.25rem;
+
+    background-color: var(--color-surface-subtle);
+    border: 1px solid var(--border-soft);
+    border-radius: 2px;
+}
+
+.pedido-confirmacion__meta-item dt {
+    margin-bottom: 0.25rem;
+    color: var(--color-text-tertiary);
+    font-size: var(--caption-size);
+    font-weight: var(--font-medium);
+    text-transform: uppercase;
+    letter-spacing: var(--caption-letter-spacing);
+}
+
+.pedido-confirmacion__meta-item dd {
+    margin: 0;
+    color: var(--color-dark-gray);
+    font-weight: var(--font-medium);
+}
+
+.pedido-confirmacion__codigo {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.85rem;
+    word-break: break-all;
+}
+
+.pedido-confirmacion__tabla-wrapper {
+    overflow-x: auto;
+    margin-bottom: 0.5rem;
+}
+
+.pedido-confirmacion__tabla {
+    min-width: 480px;
+}
+
+.pedido-confirmacion__total {
+    border-top: 2px solid var(--border-emphasis);
+    margin-top: 0.5rem;
+}
+
+.pedido-confirmacion__acciones {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.75rem;
+    margin-top: 1.75rem;
+    text-align: center;
+}
+
+@media (max-width: 576px) {
+    .pedido-confirmacion__body {
+        padding: 2.25rem 1.25rem 1.75rem;
+    }
+}
+
 @media (min-width: 1200px) {
     .carrito-resumen {
         position: sticky;

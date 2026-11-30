@@ -1,46 +1,72 @@
-import { useState, useRef } from "react";
-import PropTypes from "prop-types";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { AlertCircle } from "lucide-react";
 import "./Carrito.styles.css";
 import CarritoVacio from "./components/CarritoVacio";
 import CarritoItem from "./components/CarritoItem";
 import CarritoResumen from "./components/CarritoResumen";
 import ModalEliminarProducto from "./components/ModalEliminarProducto";
-import StatusModal from "../../components/StatusModal/StatusModal";
+import ModalConfirmacionPedido from "./components/ModalConfirmacionPedido";
 import ErrorState from "../../components/ErrorState/ErrorState";
+import { useCart } from "../../context/CartContext";
+import { useAuth } from "../../context/AuthContext";
+import { useToast } from "../../context/ToastContext";
+import { crearPedido } from "../../services/pedidosService";
 
-function Carrito({
-    carrito = [],
-    onActualizarCantidad,
-    onEliminarDelCarrito,
-    onVaciarCarrito,
-    cargando = false,
-    error = null,
-    onReintentar
-}) {
+function Carrito() {
+    const navigate = useNavigate();
+    const {
+        carrito,
+        totalGeneral,
+        actualizarCantidad,
+        eliminarDelCarrito,
+        vaciarCarrito,
+        cargando,
+        error,
+        reintentarSincronizacion,
+        refrescarCatalogo
+    } = useCart();
+    const { isAuthenticated, cargandoSesion } = useAuth();
+    const { mostrarToast } = useToast();
+
     const [productoPendienteEliminar, setProductoPendienteEliminar] = useState(null);
-    const [modalCompraVisible, setModalCompraVisible] = useState(false);
+    const [procesandoCompra, setProcesandoCompra] = useState(false);
+    const [errorCompra, setErrorCompra] = useState(null);
+    const [pedidoConfirmado, setPedidoConfirmado] = useState(null);
     const [mensajeStatus, setMensajeStatus] = useState("");
     const exploreButtonRef = useRef(null);
+    const enviandoPedidoRef = useRef(false);
+    const montadoRef = useRef(true);
 
-    const anunciar = (mensaje) => {
+    useEffect(() => {
+        montadoRef.current = true;
+        return () => {
+            montadoRef.current = false;
+        };
+    }, []);
+
+    const anunciar = useCallback((mensaje) => {
         setMensajeStatus("");
         requestAnimationFrame(() => {
-            setMensajeStatus(mensaje);
+            if (montadoRef.current) {
+                setMensajeStatus(mensaje);
+            }
         });
-    };
+    }, []);
 
     const handleActualizarCantidad = (id, nuevaCantidad) => {
+        if (procesandoCompra) return;
+
         const item = carrito.find((i) => i.id === id);
-        if (onActualizarCantidad) {
-            onActualizarCantidad(id, nuevaCantidad);
-        }
+        setErrorCompra(null);
+        actualizarCantidad(id, nuevaCantidad);
         if (item) {
             anunciar(`Cantidad de ${item.nombre} actualizada a ${nuevaCantidad}`);
         }
     };
 
     const handleSolicitarEliminar = (item) => {
+        if (procesandoCompra) return;
         setProductoPendienteEliminar(item);
     };
 
@@ -48,9 +74,8 @@ function Carrito({
         if (!productoPendienteEliminar) return;
 
         const productoEliminado = productoPendienteEliminar;
-        if (onEliminarDelCarrito) {
-            onEliminarDelCarrito(productoEliminado.id);
-        }
+        setErrorCompra(null);
+        eliminarDelCarrito(productoEliminado.id);
         setProductoPendienteEliminar(null);
         anunciar(`${productoEliminado.nombre} fue eliminado del carrito`);
     };
@@ -59,25 +84,72 @@ function Carrito({
         setProductoPendienteEliminar(null);
     };
 
-    const handleIniciarCompra = () => {
-        setModalCompraVisible(true);
+    const handleFinalizarCompra = async () => {
+        if (
+            enviandoPedidoRef.current ||
+            procesandoCompra ||
+            cargandoSesion ||
+            carrito.length === 0
+        ) {
+            return;
+        }
+
+        if (!isAuthenticated) {
+            mostrarToast("Iniciá sesión para finalizar tu compra.", "info");
+            navigate("/login", { state: { from: "/carrito" } });
+            return;
+        }
+
+        enviandoPedidoRef.current = true;
+        setProcesandoCompra(true);
+        setErrorCompra(null);
+
+        try {
+            const pedidoCreado = await crearPedido(carrito);
+
+            vaciarCarrito();
+            refrescarCatalogo();
+
+            if (montadoRef.current) {
+                setPedidoConfirmado(pedidoCreado);
+                anunciar("¡Pedido confirmado con éxito! Tu carrito ha sido vaciado.");
+            }
+        } catch (err) {
+            if (err?.status === 401 || err?.sesionExpirada) {
+                if (!err?.sesionExpirada) {
+                    mostrarToast("Iniciá sesión para finalizar tu compra.", "info");
+                }
+                if (montadoRef.current) {
+                    navigate("/login", { state: { from: "/carrito" } });
+                }
+                return;
+            }
+
+            if (err?.status === 400 || err?.status === 404 || err?.status === 409) {
+                refrescarCatalogo();
+            }
+
+            const mensajeError =
+                err?.message || "No pudimos procesar tu compra. Intentá nuevamente.";
+
+            if (montadoRef.current) {
+                setErrorCompra(mensajeError);
+                anunciar(mensajeError);
+            }
+        } finally {
+            enviandoPedidoRef.current = false;
+            if (montadoRef.current) {
+                setProcesandoCompra(false);
+            }
+        }
     };
 
-    const handleCerrarModalCompra = () => {
-        setModalCompraVisible(false);
-        if (onVaciarCarrito) {
-            onVaciarCarrito();
-        }
-        anunciar("¡Compra simulada completada con éxito! Tu carrito ha sido vaciado.");
+    const handleCerrarModalCompra = useCallback(() => {
+        setPedidoConfirmado(null);
         setTimeout(() => {
             exploreButtonRef.current?.focus();
         }, 50);
-    };
-
-    const totalGeneral = carrito.reduce(
-        (total, item) => total + (item.precio || 0) * item.cantidad,
-        0
-    );
+    }, []);
 
     return (
         <section className="carrito-main">
@@ -103,7 +175,7 @@ function Carrito({
                             titulo="No pudimos sincronizar tu carrito"
                             mensaje={error}
                             textoBoton="Reintentar"
-                            onAccion={onReintentar}
+                            onAccion={reintentarSincronizacion}
                         />
                     </div>
                 ) : carrito.length === 0 ? (
@@ -121,6 +193,7 @@ function Carrito({
                                         <CarritoItem
                                             key={item.id}
                                             item={item}
+                                            deshabilitado={procesandoCompra}
                                             onActualizarCantidad={handleActualizarCantidad}
                                             onSolicitarEliminar={handleSolicitarEliminar}
                                         />
@@ -132,7 +205,10 @@ function Carrito({
                                 <CarritoResumen
                                     carrito={carrito}
                                     totalGeneral={totalGeneral}
-                                    onFinalizarCompra={handleIniciarCompra}
+                                    onFinalizarCompra={handleFinalizarCompra}
+                                    procesandoCompra={procesandoCompra}
+                                    deshabilitado={cargandoSesion}
+                                    errorCompra={errorCompra}
                                 />
                             </div>
                         </div>
@@ -147,25 +223,13 @@ function Carrito({
                 onCancelar={handleCancelarEliminar}
             />
 
-            <StatusModal
-                show={modalCompraVisible}
-                title="¡Gracias por tu compra!"
-                message="Tu pedido ha sido registrado con éxito en esta simulación. No se ha requerido ningún cobro real. Ahora vaciaremos tu carrito para que puedas seguir explorando nuestra colección."
-                actionLabel="Continuar explorando"
+            <ModalConfirmacionPedido
+                show={Boolean(pedidoConfirmado)}
+                pedido={pedidoConfirmado}
                 onClose={handleCerrarModalCompra}
             />
         </section>
     );
 }
-
-Carrito.propTypes = {
-    carrito: PropTypes.array,
-    onActualizarCantidad: PropTypes.func,
-    onEliminarDelCarrito: PropTypes.func,
-    onVaciarCarrito: PropTypes.func,
-    cargando: PropTypes.bool,
-    error: PropTypes.string,
-    onReintentar: PropTypes.func
-};
 
 export default Carrito;

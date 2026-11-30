@@ -1,4 +1,5 @@
-import { Routes, Route, useLocation } from "react-router-dom";
+import {useEffect} from "react";
+import {Route, Routes, useLocation} from "react-router-dom";
 import "./App.css";
 
 import Header from "./components/Header/Header";
@@ -9,31 +10,40 @@ import DetalleProducto from "./vistas/DetalleProducto/DetalleProducto";
 import Contacto from "./vistas/Contacto/Contacto";
 import Carrito from "./vistas/Carrito/Carrito";
 import ScrollToTop from "./components/ScrollToTop/ScrollToTop";
-import { useCart } from "./context/CartContext";
 import CrearProducto from "./vistas/CrearProducto/CrearProducto";
 import EditarProducto from "./vistas/EditarProducto/EditarProducto";
 import ErrorBoundary from "./components/ErrorBoundary/ErrorBoundary";
+import ProtectedRoute from "./components/ProtectedRoute/ProtectedRoute";
+import Login from "./vistas/Login/Login";
+import Registro from "./vistas/Registro/Registro";
+import Perfil from "./vistas/Perfil/Perfil";
+import MisPedidos from "./vistas/MisPedidos/MisPedidos";
+import DetallePedido from "./vistas/MisPedidos/DetallePedido";
+import AdminPedidos from "./vistas/AdminPedidos/AdminPedidos";
+import {useAuth} from "./context/AuthContext";
+import {useToast} from "./context/ToastContext";
+import {ROLES} from "./constants/roles";
 
 function App() {
     const location = useLocation();
-    const {
-        carrito,
-        cartCount,
-        agregarAlCarrito,
-        actualizarCantidad,
-        eliminarDelCarrito,
-        vaciarCarrito,
-        cargando,
-        error: errorCarrito,
-        reintentarSincronizacion
-    } = useCart();
+    const {sesionExpirada, limpiarSesionExpirada} = useAuth();
+    const {mostrarToast} = useToast();
+
+    useEffect(() => {
+        if (!sesionExpirada) return;
+
+        mostrarToast(
+            "Tu sesión expiró. Iniciá sesión nuevamente.",
+            "error"
+        );
+
+        limpiarSesionExpirada();
+    }, [sesionExpirada, mostrarToast, limpiarSesionExpirada]);
 
     return (
         <>
-            <ScrollToTop />
-            <Header
-                cartCount={cartCount}
-            />
+            <ScrollToTop/>
+            <Header/>
 
             <ErrorBoundary resetKey={location.pathname}>
                 <main id="main-content">
@@ -42,21 +52,15 @@ function App() {
                             path="/"
                             element={<Home/>}
                         />
-                        
+
                         <Route
                             path="/productos"
-                            element={
-                                <ListaProductos
-                                    onAgregarAlCarrito={agregarAlCarrito}
-                                />
-                            }
+                            element={<ListaProductos/>}
                         />
 
                         <Route
                             path="/productos/:id"
-                            element={
-                                <DetalleProducto onAgregarAlCarrito={agregarAlCarrito} />
-                            }
+                            element={<DetalleProducto/>}
                         />
 
                         <Route
@@ -66,28 +70,52 @@ function App() {
 
                         <Route
                             path="/carrito"
-                            element={
-                                <Carrito
-                                    carrito={carrito}
-                                    onActualizarCantidad={actualizarCantidad}
-                                    onEliminarDelCarrito={eliminarDelCarrito}
-                                    onVaciarCarrito={vaciarCarrito}
-                                    cargando={cargando}
-                                    error={errorCarrito}
-                                    onReintentar={reintentarSincronizacion}
-                                />
-                            }
+                            element={<Carrito/>}
                         />
 
                         <Route
-                            path="/admin/crear-producto"
-                            element={<CrearProducto/>}
+                            path="/login"
+                            element={<Login/>}
                         />
 
                         <Route
-                            path="/admin/editar-producto/:id"
-                            element={<EditarProducto />}
+                            path="/registro"
+                            element={<Registro/>}
                         />
+
+                        <Route element={<ProtectedRoute/>}>
+                            <Route
+                                path="/perfil"
+                                element={<Perfil/>}
+                            />
+
+                            <Route
+                                path="/mis-pedidos"
+                                element={<MisPedidos/>}
+                            />
+
+                            <Route
+                                path="/mis-pedidos/:id"
+                                element={<DetallePedido/>}
+                            />
+                        </Route>
+
+                        <Route element={<ProtectedRoute roles={[ROLES.ADMIN]}/>}>
+                            <Route
+                                path="/admin/pedidos"
+                                element={<AdminPedidos/>}
+                            />
+
+                            <Route
+                                path="/admin/crear-producto"
+                                element={<CrearProducto/>}
+                            />
+
+                            <Route
+                                path="/admin/editar-producto/:id"
+                                element={<EditarProducto/>}
+                            />
+                        </Route>
 
                     </Routes>
                 </main>

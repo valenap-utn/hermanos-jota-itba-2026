@@ -1,0 +1,12 @@
+.ruta-protegida {
+    min-height: 55vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding-block: 3rem;
+}
+
+.ruta-protegida__contenido {
+    width: 100%;
+    max-width: 560px;
+}

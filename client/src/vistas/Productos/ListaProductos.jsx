@@ -6,18 +6,22 @@ import { obtenerCategorias } from "../../services/categoriasService";
 import { obtenerProductos, eliminarProducto } from "../../services/productosService";
 import ConfirmModal from "../../components/ConfirmModal/ConfirmModal";
 import { useCart } from "../../context/CartContext";
+import { useAuth } from "../../context/AuthContext";
 import { useToast } from "../../context/ToastContext";
 import ErrorState from "../../components/ErrorState/ErrorState";
+import Paginacion from "../../components/Paginacion/Paginacion";
+import {
+    compararCategoriasEs,
+    formatearNombreCategoria
+} from "../../utils/categorias";
 
 import {
     Search,
     PackageOpen,
-    Plus,
-    ChevronLeft,
-    ChevronRight
+    Plus
 } from "lucide-react";
 
-function ListaProductos({ onAgregarAlCarrito }) {
+function ListaProductos() {
     const navigate = useNavigate();
     const [searchParams, setSearchParams] = useSearchParams();
     const categoriaParam = searchParams.get("categoria") || "todos";
@@ -33,10 +37,17 @@ function ListaProductos({ onAgregarAlCarrito }) {
     const [cargando, setCargando] = useState(true);
     const [error, setError] = useState(null);
 
-    const { sincronizarProducto } = useCart();
+    const { agregarAlCarrito, sincronizarProducto } = useCart();
+    const { esAdmin } = useAuth();
     const { mostrarToast } = useToast();
     const [productoAEliminar, setProductoAEliminar] = useState(null);
     const [eliminando, setEliminando] = useState(false);
+
+    useEffect(() => {
+        if (!esAdmin) {
+            setProductoAEliminar(null);
+        }
+    }, [esAdmin]);
 
     const [recarga, setRecarga] = useState(0);
     const [inputBusqueda, setInputBusqueda] = useState(busquedaParam);
@@ -145,9 +156,9 @@ function ListaProductos({ onAgregarAlCarrito }) {
         return Array.from(mapa.entries())
             .map(([clave, nombreOriginal]) => ({
                 id: clave,
-                label: nombreOriginal.charAt(0).toUpperCase() + nombreOriginal.slice(1)
+                label: formatearNombreCategoria(nombreOriginal)
             }))
-            .sort((a, b) => a.label.localeCompare(b.label));
+            .sort((a, b) => compararCategoriasEs(a.label, b.label));
     }, [categorias]);
 
     const handleCambiarCategoria = (nuevaCat) => {
@@ -191,7 +202,9 @@ function ListaProductos({ onAgregarAlCarrito }) {
             }
         } catch (err) {
             setProductoAEliminar(null);
-            mostrarToast(err.message || "No se pudo eliminar el producto. Intentá nuevamente.", "error");
+            if (!err.sesionExpirada) {
+                mostrarToast(err.message || "No se pudo eliminar el producto. Intentá nuevamente.", "error");
+            }
         } finally {
             setEliminando(false);
         }
@@ -220,13 +233,15 @@ function ListaProductos({ onAgregarAlCarrito }) {
                             </p>
                         </div>
 
-                        <Link
-                            to="/admin/crear-producto"
-                            className="productos-crear-link"
-                        >
-                            <Plus size={18} aria-hidden="true"/>
-                            <span>Agregar producto</span>
-                        </Link>
+                        {esAdmin && (
+                            <Link
+                                to="/admin/crear-producto"
+                                className="productos-crear-link"
+                            >
+                                <Plus size={18} aria-hidden="true"/>
+                                <span>Agregar producto</span>
+                            </Link>
+                        )}
                     </div>
                 </div>
 
@@ -305,81 +320,35 @@ function ListaProductos({ onAgregarAlCarrito }) {
                             <div key={producto._id} className="col-12 col-sm-6 col-lg-4">
                                 <ProductCard
                                     producto={producto}
-                                    onAgregarAlCarrito={onAgregarAlCarrito}
-                                    mostrarEditar
-                                    onEliminar={(prod) => setProductoAEliminar(prod)}
+                                    onAgregarAlCarrito={agregarAlCarrito}
+                                    mostrarEditar={esAdmin}
+                                    onEliminar={esAdmin ? (prod) => setProductoAEliminar(prod) : undefined}
                                 />
                             </div>
                         ))}
                     </div>
                 )}
 
-                {!cargando && !error && totalPaginas > 1 && (
-                    <nav
-                        className="productos-paginacion mt-5"
-                        aria-label="Paginación del catálogo"
-                    >
-                        <ul className="productos-paginacion__lista">
-                            <li>
-                                <button
-                                    type="button"
-                                    className="productos-paginacion__boton"
-                                    onClick={() => handleCambiarPagina(paginaParam - 1)}
-                                    disabled={paginaParam === 1}
-                                    aria-label="Ir a la página anterior"
-                                >
-                                    <ChevronLeft size={20} aria-hidden="true" />
-                                </button>
-                            </li>
-
-                            {Array.from({ length: totalPaginas }, (_, index) => {
-                                const numeroPagina = index + 1;
-
-                                return (
-                                    <li key={numeroPagina}>
-                                        <button
-                                            type="button"
-                                            className={`productos-paginacion__boton ${
-                                                paginaParam === numeroPagina
-                                                    ? "productos-paginacion__boton--activo"
-                                                    : ""
-                                            }`}
-                                            onClick={() => handleCambiarPagina(numeroPagina)}
-                                            aria-label={`Ir a la página ${numeroPagina}`}
-                                            aria-current={
-                                                paginaParam === numeroPagina ? "page" : undefined
-                                            }
-                                        >
-                                            {numeroPagina}
-                                        </button>
-                                    </li>
-                                );
-                            })}
-
-                            <li>
-                                <button
-                                    type="button"
-                                    className="productos-paginacion__boton"
-                                    onClick={() => handleCambiarPagina(paginaParam + 1)}
-                                    disabled={paginaParam === totalPaginas}
-                                    aria-label="Ir a la página siguiente"
-                                >
-                                    <ChevronRight size={20} aria-hidden="true" />
-                                </button>
-                            </li>
-                        </ul>
-                    </nav>
+                {!cargando && !error && (
+                    <Paginacion
+                        paginaActual={paginaParam}
+                        totalPaginas={totalPaginas}
+                        onCambiarPagina={handleCambiarPagina}
+                        ariaLabel="Paginación del catálogo"
+                    />
                 )}
 
-                <ConfirmModal
-                    show={Boolean(productoAEliminar)}
-                    title="Eliminar producto"
-                    message={`¿Confirmás que querés eliminar "${productoAEliminar?.nombre || ""}"? Esta acción no se puede deshacer.`}
-                    actionLabel="Eliminar definitivamente"
-                    onConfirmar={handleConfirmarEliminar}
-                    onCancelar={() => setProductoAEliminar(null)}
-                    procesando={eliminando}
-                />
+                {esAdmin && (
+                    <ConfirmModal
+                        show={Boolean(productoAEliminar)}
+                        title="Eliminar producto"
+                        message={`¿Confirmás que querés eliminar "${productoAEliminar?.nombre || ""}"? Esta acción no se puede deshacer.`}
+                        actionLabel="Eliminar definitivamente"
+                        onConfirmar={handleConfirmarEliminar}
+                        onCancelar={() => setProductoAEliminar(null)}
+                        procesando={eliminando}
+                    />
+                )}
             </div>
         </section>
     );
