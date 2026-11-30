@@ -24,7 +24,7 @@ function ProductCard({ producto, onAgregarAlCarrito, mostrarEditar, onEliminar }
 
     if (timeoutRef.current) clearTimeout(timeoutRef.current);
 
-    if (!resultado) {
+    if (resultado === false) {
       setAgregado(false);
       return;
     }

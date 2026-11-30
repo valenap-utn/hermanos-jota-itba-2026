@@ -524,7 +524,7 @@ describe("CartContext", () => {
     });
 
     describe("Notificaciones del carrito", () => {
-        test("muestra un toast de éxito al agregar un producto", async () => {
+        test("muestra un toast de éxito en singular al agregar 1 unidad", async () => {
             const {result} = await renderizarCarritoHidratado();
 
             act(() => {
@@ -533,7 +533,21 @@ describe("CartContext", () => {
 
             expect(mockMostrarToast).toHaveBeenCalledTimes(1);
             expect(mockMostrarToast).toHaveBeenCalledWith(
-                expect.any(String),
+                "Se agregó 1 unidad al carrito.",
+                "success"
+            );
+        });
+
+        test("muestra un toast de éxito en plural al agregar múltiples unidades", async () => {
+            const {result} = await renderizarCarritoHidratado();
+
+            act(() => {
+                expect(result.current.agregarAlCarrito(sillaCordoba, 2)).toBe(true);
+            });
+
+            expect(mockMostrarToast).toHaveBeenCalledTimes(1);
+            expect(mockMostrarToast).toHaveBeenCalledWith(
+                "Se agregaron 2 unidades al carrito.",
                 "success"
             );
         });
@@ -602,7 +616,7 @@ describe("CartContext", () => {
             expect(result.current.cartCount).toBe(3);
         });
 
-        test("muestra un toast informativo cuando el agregado es parcial", async () => {
+        test("muestra un toast informativo en plural cuando el agregado parcial suma varias unidades", async () => {
             const {result} = await renderizarCarritoHidratado();
 
             act(() => {
@@ -613,7 +627,31 @@ describe("CartContext", () => {
 
             expect(mockMostrarToast).toHaveBeenCalledTimes(1);
             expect(mockMostrarToast).toHaveBeenCalledWith(
-                "Se agregaron únicamente las unidades disponibles.",
+                "Se agregaron únicamente 3 unidades disponibles.",
+                "info"
+            );
+
+            expect(result.current.cartCount).toBe(3);
+        });
+
+        test("muestra un toast informativo en singular cuando el agregado parcial suma 1 unidad", async () => {
+            const {result} = await renderizarCarritoHidratado();
+
+            act(() => {
+                result.current.agregarAlCarrito(sillaCordoba, 2);
+            });
+
+            mockMostrarToast.mockClear();
+
+            act(() => {
+                expect(
+                    result.current.agregarAlCarrito(sillaCordoba, 5)
+                ).toBe(true);
+            });
+
+            expect(mockMostrarToast).toHaveBeenCalledTimes(1);
+            expect(mockMostrarToast).toHaveBeenCalledWith(
+                "Se agregó únicamente 1 unidad disponible.",
                 "info"
             );
 

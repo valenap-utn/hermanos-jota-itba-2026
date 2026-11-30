@@ -4,16 +4,16 @@ import "./DetalleProducto.styles.css";
 import {useCart} from "../../context/CartContext";
 import {useAuth} from "../../context/AuthContext";
 import {useToast} from "../../context/ToastContext";
-import {eliminarProducto, obtenerProductoPorId} from "../../services/productosService";
+import {obtenerProductoPorId, eliminarProducto} from "../../services/productosService";
 import ConfirmModal from "../../components/ConfirmModal/ConfirmModal";
 import ErrorState from "../../components/ErrorState/ErrorState";
 import {ArrowLeft, Check, Minus, Pencil, Plus, ShoppingCart, Trash2} from "lucide-react";
-import {manejarErrorImagen, PLACEHOLDER_IMAGEN} from "../../config/imagenes";
+import {PLACEHOLDER_IMAGEN, manejarErrorImagen} from "../../config/imagenes";
 
 function DetalleProducto() {
     const {id} = useParams();
     const navigate = useNavigate();
-    const {carrito = [], agregarAlCarrito, sincronizarProducto} = useCart();
+    const {carrito = [], referencias = [], agregarAlCarrito, sincronizarProducto} = useCart();
     const {esAdmin} = useAuth();
     const {mostrarToast} = useToast();
 
@@ -42,8 +42,10 @@ function DetalleProducto() {
         };
     }, []);
 
+    const productoId = producto?._id || id;
     const unidadesEnCarrito =
-        carrito.find((item) => item.id === (producto?._id || id))?.cantidad || 0;
+        (carrito.find((item) => item.id === productoId) ??
+            referencias.find((item) => item.id === productoId))?.cantidad || 0;
     const stockTotal = producto?.stock !== undefined ? producto.stock : 0;
     const stockDisponible = Math.max(0, stockTotal - unidadesEnCarrito);
 
@@ -88,7 +90,7 @@ function DetalleProducto() {
 
         if (timeoutRef.current) clearTimeout(timeoutRef.current);
 
-        if (!resultado) {
+        if (resultado === false) {
             setCantidadAgregada(0);
             return;
         }
@@ -310,7 +312,7 @@ function DetalleProducto() {
                                         to={`/admin/editar-producto/${producto._id}`}
                                         className="detalle-btn-editar texto-titulo-cta"
                                     >
-                                        <Pencil size={18} aria-hidden="true"/>
+                                        <Pencil size={18} aria-hidden="true" />
                                         Editar producto
                                     </Link>
 
@@ -323,7 +325,7 @@ function DetalleProducto() {
                                         }}
                                         disabled={eliminando}
                                     >
-                                        <Trash2 size={18} aria-hidden="true"/>
+                                        <Trash2 size={18} aria-hidden="true" />
                                         Eliminar producto
                                     </button>
                                 </div>

@@ -252,14 +252,16 @@ export function CartProvider({children}) {
                 : [...prev, {id, cantidad: nuevaCantidad}]
         );
 
-        if (nuevaCantidad - cantidadActual < cantidad) {
+        const unidadesAgregadas = nuevaCantidad - cantidadActual;
+
+        if (unidadesAgregadas < cantidad) {
             mostrarToast(
-                "Se agregaron únicamente las unidades disponibles.",
+                unidadesAgregadas === 1
+                    ? "Se agregó únicamente 1 unidad disponible."
+                    : `Se agregaron únicamente ${unidadesAgregadas} unidades disponibles.`,
                 "info"
             );
         } else {
-            const unidadesAgregadas = nuevaCantidad - cantidadActual;
-
             mostrarToast(
                 unidadesAgregadas === 1
                     ? "Se agregó 1 unidad al carrito."
